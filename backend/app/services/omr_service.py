@@ -23,6 +23,8 @@ import cv2
 
 # ── Müzik sabitleri ──────────────────────────────────────────────
 MIDI_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+# Dolu nota başı: kutu içindeki koyu piksel oranı bu değerin üstündeyse dolu sayılır.
+PDF_FILLED_HEAD_RATIO = 0.6
 # PDF sayfası render edilirken en fazla bu kadar piksel (gri, ~25 MB). Büyük sayfalarda
 # zoom bu bütçeye göre düşürülür; böylece dev bir sayfa bellek tüketemez.
 MAX_RENDER_PIXELS = 25_000_000
@@ -578,22 +580,20 @@ class PDFOMRService:
             treble_staffs = self._detect_treble_staffs(gray)
             
             all_notes = []
-            beat = 1.0
-            beats_per_measure = int(time_sig.split('/')[0])
+            measure_ql = _measure_quarters(time_sig)
+            offset = 0.0  # çeyrek nota cinsinden konum; beat ölçü içi konumdan türetilir
 
             for staff_ys in treble_staffs:
                 spacing = int(np.mean(np.diff(staff_ys)))
                 notes = self._detect_notes_in_staff(gray_raw, staff_ys, spacing)
                 for n in notes:
-                    if beat > beats_per_measure:
-                        beat = 1.0
                     all_notes.append({
                         'pitch': n['pitch'],
                         'midi': n['midi'],
-                        'duration': 1.0,
-                        'beat': round(beat, 2),
+                        'duration': n['duration'],
+                        'beat': round((offset % measure_ql) + 1.0, 2),
                     })
-                    beat += 1.0
+                    offset += n['duration']
 
             omr_data = {
                 'tempo': tempo,
@@ -692,6 +692,24 @@ class PDFOMRService:
 
         return treble_staffs[:4]
 
+    def _pdf_note_duration(self, binary, stem_bin, x, y, w, h, spacing) -> float:
+        """
+        Nota başından süre (çeyrek nota cinsinden) tahmini.
+        - Dolu baş → çeyrek (1.0). Kuyruklu sekizlikler (bayrak/kiriş) tespit edilmediği için çeyrek kalır.
+        - Boş baş + kuyruk → ½ nota (2.0). Boş baş, kuyruk yok → bütün nota (4.0).
+        Eşikler sentetik görüntülerle ayarlandı; gerçek ölçüm seti ile doğrulanmalı.
+        """
+        head = binary[y:y+h, x:x+w]
+        fill = float(np.count_nonzero(head)) / max(head.size, 1)
+        if fill >= PDF_FILLED_HEAD_RATIO:
+            return 1.0
+        cx = x + w // 2
+        half = int(spacing * 0.8)
+        y0, y1 = max(0, y - spacing*3), min(stem_bin.shape[0], y + h + spacing*3)
+        band = stem_bin[y0:y1, max(0, cx-half):cx+half+1]
+        has_stem = np.count_nonzero(band) >= spacing
+        return 2.0 if has_stem else 4.0
+
     def _detect_notes_in_staff(self, gray_raw, staff_ys, spacing):
         import numpy as np
         pad = spacing * 3
@@ -703,8 +721,13 @@ class PDFOMRService:
         _, binary = cv2.threshold(crop, 127, 255, cv2.THRESH_BINARY_INV)
         kh = cv2.getStructuringElement(cv2.MORPH_RECT, (spacing*5, 1))
         no_staff = cv2.subtract(binary, cv2.morphologyEx(binary, cv2.MORPH_OPEN, kh))
+        # Nota çizgisi bir başın içinden geçince baş iki parçaya bölünüyordu; dikey kapanış boşluğu kapatır.
+        close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (1, max(3, spacing//3)))
+        no_staff = cv2.morphologyEx(no_staff, cv2.MORPH_CLOSE, close_k)
         kv = cv2.getStructuringElement(cv2.MORPH_RECT, (1, spacing*2))
         no_stems = cv2.subtract(no_staff, cv2.morphologyEx(no_staff, cv2.MORPH_OPEN, kv))
+        # Kuyruk tespiti binary üzerinden: nota çizgileri dikey kuyruğu kesmez (no_staff'ta keser).
+        stem_bin = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kv)
 
         staff_local = [y-y1 for y in staff_ys]
         top = min(staff_local) - spacing*2
@@ -724,8 +747,9 @@ class PDFOMRService:
                     step = math.floor((first_line_y-cy)/(spacing/2))
                     step = max(-4, min(12, step))
                     nm,oc,midi = self.TREBLE_MAP.get(step, ('C',4,60))
+                    dur = self._pdf_note_duration(binary, stem_bin, x, y, w, h, spacing)
                     notes.append({'cx':cx+x_start,'cy':cy,
-                                  'pitch':f'{nm}{oc}','midi':midi})
+                                  'pitch':f'{nm}{oc}','midi':midi,'duration':dur})
             notes.sort(key=lambda n:n['cx'])
             merged, px = [], -999
             for n in notes:

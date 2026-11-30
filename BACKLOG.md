@@ -71,8 +71,9 @@ Yüksek öncelikli olanlar PR #14 ile kapandı. Kalanlar (dosya:satır, 2026-11-
 
 ### PDF/görüntü ritmi (duration ve beat)
 - **Kategori:** iyileştirme (en büyük doğruluk kazancı)
-- **Neden:** `PDFOMRService.process_pdf` (`omr_service.py` ~satır 580) ve `_build_music_data` `duration`'ı 1.0 yazıyor; beat sıralı sayılıyor. Tab'ın ritmi güvenilmez.
-- **Notlar:** Önce OMR ölçüm seti (aşağıdaki madde) kurulmalı.
+- **Durum (2026-11-30):** PDF yolunda süre tahmini eklendi (`_pdf_note_duration`): dolu baş → çeyrek, boş baş + kuyruk → yarım, boş baş → bütün. Beat, süreden türetilen ölçü içi konumdan hesaplanıyor. Sentetik testlerle doğrulandı (`tests/test_pdf_duration.py`).
+- **Açık:** Bayraklı/kirişli sekizlikler çeyrek olarak çıkar; eşikler (`PDF_FILLED_HEAD_RATIO`) gerçek nota görüntüleriyle ayarlanmalı; `_build_music_data` (görüntü yolu) hâlâ 1.0 yazıyor.
+- **Notlar:** Doğruluk ölçümü için OMR ölçüm seti (aşağıdaki madde) gerekli.
 
 ### PDF çok sayfalı ve staff sınırı
 - **Kategori:** iyileştirme
