@@ -18,10 +18,14 @@ import os
 from pathlib import Path
 from typing import Optional, Tuple
 
+import logging
+
 import numpy as np
 import cv2
 
 # ── Müzik sabitleri ──────────────────────────────────────────────
+logger = logging.getLogger(__name__)
+
 MIDI_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 # PDF sayfası render edilirken en fazla bu kadar piksel (gri, ~25 MB). Büyük sayfalarda
 # zoom bu bütçeye göre düşürülür; böylece dev bir sayfa bellek tüketemez.
@@ -142,14 +146,14 @@ class OMRService:
             omr_data = {
                 'tempo': tempo_val,
                 'time_signature': time_sig,
-                'key': 'C',
+                'key': None,
                 'notes': notes,
                 'source': 'musicxml',
             }
             return {'music_hash': self._hash(omr_data), 'omr_data': omr_data}
 
         except Exception as e:
-            print(f'MusicXML parse hatası: {e}')
+            logger.warning('MusicXML parse hatası: %s', e)
             return self._fallback()
 
     # ── MIDI Parser ───────────────────────────────────────────────
@@ -211,12 +215,12 @@ class OMRService:
 
             omr_data = {
                 'tempo': tempo_val, 'time_signature': time_sig,
-                'key': 'C', 'notes': notes, 'source': 'midi',
+                'key': None, 'notes': notes, 'source': 'midi',
             }
             return {'music_hash': self._hash(omr_data), 'omr_data': omr_data}
 
         except Exception as e:
-            print(f'MIDI parse hatası: {e}')
+            logger.warning('MIDI parse hatası: %s', e)
             return self._fallback()
 
     # ── PDF Parser ────────────────────────────────────────────────
@@ -232,7 +236,7 @@ class OMRService:
             if result and result['omr_data']['notes']:
                 return result
         except Exception as e:
-            print(f'PDF OMR hatası: {e}')
+            logger.warning('PDF OMR hatası: %s', e)
         return self._fallback()
 
     # ── Image / OpenCV OMR Parser ─────────────────────────────────
@@ -275,7 +279,7 @@ class OMRService:
             return {'music_hash': self._hash(omr_data), 'omr_data': omr_data}
 
         except Exception as e:
-            print(f'Image OMR hatası: {e}')
+            logger.warning('Image OMR hatası: %s', e)
             return self._fallback()
 
     # ── OpenCV pipeline metodları ─────────────────────────────────
@@ -423,13 +427,13 @@ class OMRService:
             })
             beat += 1.0
         return {'tempo': tempo, 'time_signature': time_sig,
-                'key': 'C', 'notes': notes}
+                'key': None, 'notes': notes}
 
     # ── Ortak yardımcılar ─────────────────────────────────────────
 
     def _fallback(self) -> dict:
         omr_data = {
-            'tempo': 120, 'time_signature': '4/4', 'key': 'C',
+            'tempo': 120, 'time_signature': '4/4', 'key': None,
             'source': 'fallback',
             'notes': [
                 {'pitch':'E4','midi':64,'duration':1.0,'beat':1.0},
@@ -598,7 +602,7 @@ class PDFOMRService:
             omr_data = {
                 'tempo': tempo,
                 'time_signature': time_sig,
-                'key': 'C',
+                'key': None,
                 'notes': all_notes,
                 'source': 'pdf_omr',
             }
@@ -608,7 +612,7 @@ class PDFOMRService:
             return {'music_hash': music_hash, 'omr_data': omr_data}
 
         except Exception as e:
-            print(f'PDF OMR hatası: {e}')
+            logger.warning('PDF OMR hatası: %s', e)
             return None
     
     def _group_staff_lines(self, groups):
