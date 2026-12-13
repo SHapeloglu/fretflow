@@ -85,7 +85,7 @@ async def upload_sheet(
     _hiz=rate_limit("upload", 10)
 ):
     """
-    Nota dosyasını alır, okur ve TAB üretir. Desteklenen türler: MusicXML, MIDI, PNG/JPG, PDF.
+    Nota dosyasını alır, okur ve TAB üretir. Desteklenen türler: MusicXML, MIDI, PNG/JPG, PDF, SVG.
     Aynı nota daha önce yüklendiyse kayıtlı TAB'ları döner (cache_hit=True). İlk yüklemede sistem TAB'ı üretip kaydeder.
     Tanınmayan ya da okunamayan dosyada örnek (fallback) veri döner.
     """
