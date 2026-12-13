@@ -76,7 +76,7 @@ function fallbackGuitar(midi, duration) {
   const g = ctx.createGain()
   const f = ctx.createBiquadFilter()
   f.type='lowpass'; f.frequency.value=2200; f.Q.value=1.5
-  g.connect(f); f.connect(ctx.destination)
+  g.connect(f); f.connect(ctx.destination);
   [[1,0.4,'sawtooth'],[2,0.15,'sine'],[3,0.08,'sine']].forEach(([m,v,t])=>{
     const o = ctx.createOscillator()
     const og = ctx.createGain()

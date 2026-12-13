@@ -112,7 +112,7 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
       }
       setActiveIdx(idx)
       const n=notes[idx]
-      playGuitarNote(n.pitch, (interval/1000)*0.9)
+      playGuitarNote(n.pitch, (interval/1000)*0.9).catch(()=>{})
 
       if(scrollRef.current){
         const col=Math.round((n.beat-1)*2)
