@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 MIDI_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
 # Dolu nota başı: kutu içindeki koyu piksel oranı bu değerin üstündeyse dolu sayılır.
 PDF_FILLED_HEAD_RATIO = 0.6
+# Nota çizgisi aralığı hedefi (px): tespit kuralının ortasına denk gelir.
+TARGET_STAFF_SPACING_PX = 20.0
 # PDF sayfası render edilirken en fazla bu kadar piksel (gri, ~25 MB). Büyük sayfalarda
 # zoom bu bütçeye göre düşürülür; böylece dev bir sayfa bellek tüketemez.
 MAX_RENDER_PIXELS = 25_000_000
@@ -41,6 +43,20 @@ TREBLE_MAP = {
      8:('F',5,77),  9:('G',5,79), 10:('A',5,81), 11:('B',5,83),
     12:('C',6,84),
 }
+
+
+def _head_center_y(cnt, mask_src, x, y, w, h, fallback):
+    """Nota başının dikey merkezini (kutu koordinatı) döndürür; sap satırlarını dışarıda bırakır."""
+    mask = np.zeros(mask_src.shape, np.uint8)
+    cv2.drawContours(mask, [cnt], -1, 255, -1)
+    sub = cv2.bitwise_and(mask, mask_src)[y:y+h, x:x+w]
+    row_counts = np.count_nonzero(sub, axis=1)
+    if row_counts.size == 0 or row_counts.max() == 0:
+        return fallback
+    rows = np.where(row_counts >= max(2, 0.5 * row_counts.max()))[0]
+    if rows.size == 0:
+        return fallback
+    return int(round(y + rows.mean()))
 
 
 def _measure_quarters(time_sig: str) -> float:
@@ -582,22 +598,72 @@ class PDFOMRService:
         limit = math.sqrt(MAX_RENDER_PIXELS / area)
         return min(DEFAULT_RENDER_ZOOM, limit)
 
+    @staticmethod
+    def _pdf_render_zoom_limit(width_pt: float, height_pt: float) -> float:
+        """Piksel bütçesinin izin verdiği en büyük zoom (3x sınırı olmadan)."""
+        area = max(width_pt * height_pt, 1.0)
+        return math.sqrt(MAX_RENDER_PIXELS / area)
+
+    def _render_page_gray(self, page, zoom: float):
+        """Sayfayı verilen zoom ile gri tonlamalı OpenCV görüntüsüne çevirir."""
+        import fitz
+        import numpy as np
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY)
+        nparr = np.frombuffer(pix.tobytes('png'), np.uint8)
+        return cv2.imdecode(nparr, cv2.IMREAD_GRAYSCALE)
+
+    def _estimate_staff_spacing(self, gray):
+        """
+        Sayfadaki çizgi aralığını (px) tahmin eder; çizgi bulunamazsa None.
+        Yatay çizgi kümelerinin küçük aralıklarının medyanı alınır (nota çizgisi aralığı).
+        """
+        import numpy as np
+        edges = cv2.Canny(gray, 30, 100)
+        w = gray.shape[1]
+        lines = cv2.HoughLinesP(edges, 1, np.pi/180,
+            threshold=int(w*0.5), minLineLength=int(w*0.4), maxLineGap=30)
+        if lines is None:
+            return None
+        raw_ys = sorted(set(int(l[0][1]) for l in lines if abs(int(l[0][1])-int(l[0][3])) < 4))
+        if len(raw_ys) < 2:
+            return None
+        groups, group = [], [raw_ys[0]]
+        for y in raw_ys[1:]:
+            if y - group[-1] <= 8:
+                group.append(y)
+            else:
+                groups.append(int(np.mean(group)))
+                group = [y]
+        groups.append(int(np.mean(group)))
+        # Sayfada hem notasyon hem TAB olabilir; TAB çizgileri daha geniş aralıklıdır.
+        # Tekrarlanan (en az 3 kez, ±2 px) aralıklar arasında en küçüğü alınır:
+        # sistemler arası boşluklar ve TAB aralıkları bu seçimde elenir.
+        gaps = [b - a for a, b in zip(groups, groups[1:]) if 5 <= b - a <= 120]
+        for g_ in sorted(set(gaps)):
+            same = [x for x in gaps if abs(x - g_) <= 2]
+            if len(same) >= 3:
+                return float(np.median(same))
+        return None
+
     def process_pdf(self, file_bytes: bytes) -> dict:
         import fitz, hashlib
         try:
             doc = fitz.open(stream=file_bytes, filetype='pdf')
             rect = doc[0].rect
             zoom = self._pdf_render_zoom(rect.width, rect.height)
-            pix = doc[0].get_pixmap(
-                matrix=fitz.Matrix(zoom, zoom),
-                colorspace=fitz.csGRAY
-            )
-            img_bytes = pix.tobytes('png')
+            gray_raw = self._render_page_gray(doc[0], zoom)
+            # Çizgi aralığı sayfa ölçeğine göre değişir (büyük notasyon 25+ px, küçük 10 px).
+            # Tespit kuralı 15–30 px aralık bekler; aralık dışındaysa zoom hedef aralığa göre yeniden ayarlanır.
+            spacing_est = self._estimate_staff_spacing(gray_raw)
+            if spacing_est:
+                limit = self._pdf_render_zoom_limit(rect.width, rect.height)
+                zoom2 = min(zoom * TARGET_STAFF_SPACING_PX / spacing_est, limit)
+                if abs(zoom2 - zoom) > 0.1 * zoom:
+                    zoom = zoom2
+                    gray_raw = self._render_page_gray(doc[0], zoom)
             doc.close()
 
             import numpy as np
-            nparr = np.frombuffer(img_bytes, np.uint8)
-            gray_raw = cv2.imdecode(nparr, cv2.IMREAD_GRAYSCALE)
             gray = cv2.GaussianBlur(gray_raw, (3,3), 0)
 
             tempo = self._detect_tempo_pdf(gray_raw)
@@ -735,12 +801,27 @@ class PDFOMRService:
         has_stem = np.count_nonzero(band) >= spacing
         return 2.0 if has_stem else 4.0
 
+    def _staff_note_start_x(self, gray_raw, staff_ys, spacing) -> int:
+        """
+        Nota aramasının başlayacağı x: sistemin sol kenarı + anahtar/imza payı (~7 aralık).
+        Sayfa genişliğine sabit oran, ilk notaları kesebiliyordu. Çizgi bulunamazsa %15 yedek.
+        """
+        fallback = int(gray_raw.shape[1] * 0.15)
+        rows = [y for y in staff_ys if 0 <= y < gray_raw.shape[0]]
+        if not rows:
+            return fallback
+        dark = np.stack([gray_raw[y] < 128 for y in rows])
+        line_cols = np.where(dark.sum(axis=0) >= max(3, len(rows) - 1))[0]
+        if line_cols.size == 0:
+            return fallback
+        return int(line_cols.min() + 7 * spacing)
+
     def _detect_notes_in_staff(self, gray_raw, staff_ys, spacing):
         import numpy as np
         pad = spacing * 3
         y1 = max(0, min(staff_ys) - pad)
         y2 = min(gray_raw.shape[0], max(staff_ys) + pad)
-        x_start = int(gray_raw.shape[1] * 0.15)  # %15 sol kenar = clef/imza geç
+        x_start = self._staff_note_start_x(gray_raw, staff_ys, spacing)
         crop = gray_raw[y1:y2, x_start:]
 
         _, binary = cv2.threshold(crop, 127, 255, cv2.THRESH_BINARY_INV)
@@ -766,10 +847,13 @@ class PDFOMRService:
                 x,y,w,h = cv2.boundingRect(cnt)
                 area = cv2.contourArea(cnt)
                 cx,cy = x+w//2, y+h//2
+                # Baş merkezi: bbox kapanış kalıntısıyla, ağırlık merkezi sapla kayabiliyor.
+                # Sap 1 px genişliğinde olduğu için yalnızca geniş satırların ortalaması alınır.
+                cy = _head_center_y(cnt, no_stems, x, y, w, h, cy)
                 aspect = w/h if h>0 else 0
                 if (area>40 and area<spacing*spacing*3 and top<cy<bot and w>8
                         and h>spacing*min_h_ratio and h<spacing*2.3 and 0.5<aspect<2.5):
-                    step = math.floor((first_line_y-cy)/(spacing/2))
+                    step = round((first_line_y-cy)/(spacing/2))
                     step = max(-4, min(12, step))
                     nm,oc,midi = self.TREBLE_MAP.get(step, ('C',4,60))
                     dur = self._pdf_note_duration(binary, stem_bin, x, y, w, h, spacing)
