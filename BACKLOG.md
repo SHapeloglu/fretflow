@@ -106,6 +106,21 @@ Yüksek öncelikli olanlar PR #14 ile kapandı. Kalanlar (dosya:satır, 2026-11-
 - **Kategori:** test
 - **Notlar:** Birkaç sayfalık referans PDF/PNG + beklenen pitch/süre listesi; pytest ile doğruluk. Harness PR #16 ile geldi; vaka ekleme kılavuzu `backend/tests/omr_cases/README.md`.
 
+### PDF/SVG çok sistemli tespit
+- **Kategori:** iyileştirme (en büyük kapsam açığı)
+- **Durum (2026-12-13):** Yalnızca 1. sistem okunuyor. Sayfadaki diğer sistemler tespit edilmiyor; TAB sistemi de grand-staff eşleştirmesi (`_detect_treble_staffs`) ile tesadüfen düşüyor, kural olarak değil.
+- **Notlar:** Sistem sınırlarını ve sayfa kaydırmasını ayrı ele almak gerekir; `treble_staffs[:4]` kısıtı da kaldırılmalı.
+
+### Kirişli sekizlik süreleri (PDF/SVG)
+- **Kategori:** iyileştirme
+- **Durum (2026-12-13):** Kirişli sekizlikler 1.0 (çeyrek) olarak okunuyor. Kiriş (kalın yatay bağlantı) tespiti yok.
+- **Notlar:** Kiriş tespiti, `_pdf_note_duration` içinde kuyruk bandından ayrı bir kontrolle yapılabilir.
+
+### Yanlış bütün nota tespiti (PDF/SVG)
+- **Kategori:** hata
+- **Durum (2026-12-13):** Gerçek skorun 5. ölçüsü başında bir nota 4.0 (bütün nota) olarak çıkıyor. Muhtemelen boş olmayan bir blob, kafa gibi değerlendiriliyor.
+- **Notlar:** Gerçek skor için `omr_cases` vakası eklenip ölçülmeli.
+
 ## Koddaki TODO / FIXME Notları
 
 _(kodda TODO/FIXME notu bulunamadı)_
