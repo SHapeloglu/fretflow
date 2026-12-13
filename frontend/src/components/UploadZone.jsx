@@ -3,7 +3,7 @@ import { uploadFile } from '../utils/api'
 
 const FORMATS = [
   { ext: 'MusicXML', best: true }, { ext: 'MIDI', best: true },
-  { ext: 'PDF', best: false }, { ext: 'PNG', best: false }, { ext: 'JPG', best: false },
+  { ext: 'PDF', best: false }, { ext: 'PNG', best: false }, { ext: 'JPG', best: false }, { ext: 'SVG', best: false },
 ]
 
 export default function UploadZone({ onResult, addToast }) {
@@ -49,7 +49,7 @@ export default function UploadZone({ onResult, addToast }) {
       <input
         ref={inputRef}
         type="file"
-        accept=".xml,.musicxml,.mxl,.mid,.midi,.pdf,.png,.jpg,.jpeg"
+        accept=".xml,.musicxml,.mxl,.mid,.midi,.pdf,.png,.jpg,.jpeg,.svg"
         style={{ display: 'none' }}
         onChange={e => { const f = e.target.files[0]; if(f) handle(f); e.target.value='' }}
       />

@@ -72,6 +72,8 @@ class OMRService:
             return self._parse_pdf(file_bytes)
         elif ext in ('.png', '.jpg', '.jpeg', '.webp'):
             return self._parse_image(file_bytes)
+        elif ext == '.svg':
+            return self._parse_svg(file_bytes)
         else:
             return self._fallback()
 
@@ -226,6 +228,25 @@ class OMRService:
             return self._fallback()
 
     # ── PDF Parser ────────────────────────────────────────────────
+
+    def _parse_svg(self, file_bytes: bytes) -> dict:
+        """
+        SVG'yi PyMuPDF ile PDF'e çevirip PDF hattından geçirir (ek bağımlılık gerekmez).
+        Önbellek anahtarı SVG'nin kendi baytlarından üretilir: PDF dönüşümü her seferinde
+        değişebilen meta veri (tarih vb.) içerebildiği için ondan hash alınmaz.
+        """
+        import fitz
+        try:
+            doc = fitz.open(stream=file_bytes, filetype='svg')
+            pdf_bytes = doc.convert_to_pdf()
+            doc.close()
+        except Exception as e:
+            logger.warning('SVG okunamadı: %s', e)
+            return self._fallback()
+        result = self._parse_pdf(pdf_bytes)
+        if result.get('source') != 'fallback':
+            result['music_hash'] = hashlib.sha256(file_bytes).hexdigest()[:16]
+        return result
 
     def _parse_pdf(self, file_bytes: bytes) -> dict:
         """
