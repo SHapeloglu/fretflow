@@ -23,6 +23,8 @@ import logging
 import numpy as np
 import cv2
 
+from app.services.homr_engine import homr_binary, run_homr
+
 # ── Müzik sabitleri ──────────────────────────────────────────────
 logger = logging.getLogger(__name__)
 
@@ -264,11 +266,44 @@ class OMRService:
             result['music_hash'] = hashlib.sha256(file_bytes).hexdigest()[:16]
         return result
 
+    def _parse_pdf_with_homr(self, file_bytes: bytes) -> Optional[dict]:
+        """
+        FRETFLOW_HOMR_BIN tanımlıysa sayfa 1'i homr ile okur (ayrı süreç, MusicXML çıktısı).
+        Başarısız olursa None döner; çağıran taraf mevcut PDF hattına devam eder.
+        """
+        if homr_binary() is None:
+            return None
+        import fitz
+        doc = fitz.open(stream=file_bytes, filetype='pdf')
+        try:
+            png = doc[0].get_pixmap(matrix=fitz.Matrix(2.5, 2.5), colorspace=fitz.csGRAY).tobytes('png')
+        finally:
+            doc.close()
+        xml_bytes = run_homr(png)
+        if not xml_bytes:
+            return None
+        result = self._parse_musicxml(xml_bytes, suffix='.musicxml')
+        # _parse_musicxml hata durumunda örnek notalı fallback döndürür; yalnızca gerçek okumayı kabul et.
+        omr_data = result.get('omr_data', {})
+        if omr_data.get('source') != 'musicxml' or not omr_data.get('notes'):
+            return None
+        omr_data['source'] = 'homr_omr'
+        # Önbellek anahtarı PDF baytlarından (PDF hattıyla aynı kural).
+        result['music_hash'] = hashlib.sha256(file_bytes).hexdigest()[:16]
+        return result
+
     def _parse_pdf(self, file_bytes: bytes) -> dict:
         """
         PDF için gelişmiş multi-staff OMR pipeline.
         PyMuPDF ile 3x zoom, tüm treble staffları okur.
+        Önce (etkinse) homr denenir, yoksa mevcut PDF hattı kullanılır.
         """
+        try:
+            homr_result = self._parse_pdf_with_homr(file_bytes)
+            if homr_result:
+                return homr_result
+        except Exception as e:
+            logger.warning('homr hatası, PDF hattına dönülüyor: %s', e)
         try:
             pdf_svc = PDFOMRService()
             result = pdf_svc.process_pdf(file_bytes)
