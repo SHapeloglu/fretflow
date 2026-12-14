@@ -6,13 +6,54 @@ const STR_NAMES = ['e','B','G','D','A','E']
 const FINGER_NAMES = ['','İşaret','Orta','Yüzük','Serçe']
 const FINGER_COLORS = ['','#7c6fff','#00d4aa','#f5a623','#ff4d6d']
 const STR_THICKNESS = [1, 1.5, 2, 2.5, 3, 3.5]
-const COLS = 64
+const MIN_COLS = 64
+const COLS_PER_QUARTER = 2
 
-function buildGrid(notes) {
-  const grid = Array.from({length:6},()=>Array(COLS).fill(null))
-  const rhythm = Array(COLS).fill(null)
+// Nota konumu: backend'in mutlak konumu (pos, çeyrek nota cinsinden) varsa onu kullanır;
+// yoksa eski ölçü içi beat'e döner (pos taşımayan eski kayıtlar için).
+function colOf(n) {
+  return typeof n.pos === 'number'
+    ? Math.round(n.pos * COLS_PER_QUARTER)
+    : Math.round((n.beat - 1) * COLS_PER_QUARTER)
+}
+
+// Aynı sütunda farklı tellerdeki notalar ayrılabilsin diye kimlik sütun + tel ile belirlenir.
+function noteKey(n) {
+  return `${colOf(n)}-${n.string}`
+}
+
+// Bir ölçünün sütun sayısı (4/4 → 8); çizgi ölçü sınırlarında çizilir.
+function measureCols(timeSig) {
+  const [num, den] = String(timeSig || '4/4').split('/').map(Number)
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return 8
+  return Math.max(1, Math.round((num * 4 / den) * COLS_PER_QUARTER))
+}
+
+// Sayım: her çeyrek nota 1 2 3 4, aradaki sekizlikler "&".
+function countOf(c, barCols) {
+  const j = c % barCols
+  return j % COLS_PER_QUARTER === 0 ? String(j / COLS_PER_QUARTER + 1) : '&'
+}
+
+// Vuruş: sayıların üstü ↓ (aşağı), "&" üstü ↑ (yukarı). Notası olmayan sütunda da gösterilir.
+function strokeOf(c) {
+  return c % COLS_PER_QUARTER === 0 ? '↓' : '↑'
+}
+
+// Notanın süresi bir tel üzerinde bitene kadar mı devam ediyor?
+function isSustained(gridRow, c) {
+  for (let k = c - 1; k >= 0; k--) {
+    const n = gridRow[k]
+    if (n) return k + Math.max(1, Math.round((n.duration || 0) * COLS_PER_QUARTER)) > c
+  }
+  return false
+}
+
+function buildGrid(notes, cols) {
+  const grid = Array.from({length:6},()=>Array(cols).fill(null))
+  const rhythm = Array(cols).fill(null)
   notes.forEach(n=>{
-    const col=Math.min(COLS-1,Math.round((n.beat-1)*2))
+    const col=Math.min(cols-1,Math.max(0,colOf(n)))
     const s=n.string-1
     if(s>=0&&s<6){grid[s][col]=n;rhythm[col]=n.rhythm}
   })
@@ -84,7 +125,15 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
   const drag=useRef({on:false,sx:0,sl:0})
   const activeIdxRef=useRef(-1)
 
-  const {grid,rhythm}=buildGrid(notes)
+  // Parçanın tamamı yatay olarak sığsın: sütun sayısı en son notaya göre büyür.
+  const lastCol=notes.reduce((m,n)=>Math.max(m,colOf(n)),0)
+  const cols=Math.max(MIN_COLS,lastCol+8)
+  const barCols=measureCols(tabData?.time_signature)
+  // TAB'ı nota satırı gibi okunabilir parçalara böl: her satır sabit sayıda ölçü.
+  const MEASURES_PER_ROW=4
+  const rowCols=barCols*MEASURES_PER_ROW
+  const rowCount=Math.max(1,Math.ceil(cols/rowCols))
+  const {grid,rhythm}=buildGrid(notes,cols)
 
   // Gitar sesini önceden yükle
   useEffect(()=>{
@@ -115,7 +164,7 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
       playGuitarNote(n.pitch, (interval/1000)*0.9).catch(()=>{})
 
       if(scrollRef.current){
-        const col=Math.round((n.beat-1)*2)
+        const col=colOf(n)
         scrollRef.current.scrollLeft=Math.max(0,col*44-200)
       }
       activeIdxRef.current=idx+1
@@ -138,8 +187,8 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
   const onMU=()=>{drag.current.on=false}
 
   async function handleSave(updated){
-    const filtered=notes.filter(n=>!(n.beat===updated.beat&&n.string===editing.string))
-    const final=[...filtered,updated].sort((a,b)=>a.beat-b.beat||a.string-b.string)
+    const filtered=notes.filter(n=>!(colOf(n)===colOf(updated)&&n.string===editing.string))
+    const final=[...filtered,updated].sort((a,b)=>(colOf(a)-colOf(b))||(a.string-b.string))
     setNotes(final);setEditing(null)
     try{await editTab(tabId,{...tabData,notes:final});addToast('Kaydedildi','success');if(onEditSave)onEditSave(final)}
     catch{addToast('Kaydetme başarısız','error')}
@@ -222,17 +271,46 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
         </div>
       )}
 
+      {/* Okuma rehberi */}
+      <div style={{display:'flex',flexWrap:'wrap',gap:14,alignItems:'center',fontSize:12,color:'var(--t3)',margin:'0 0 8px'}}>
+        <span>Parmak (tahmini):</span>
+        {[1,2,3,4].map(f=>(
+          <span key={f} style={{display:'inline-flex',alignItems:'center',gap:4}}>
+            <span style={{width:15,height:15,borderRadius:'50%',background:FINGER_COLORS[f],color:'#fff',
+              fontSize:10,fontWeight:700,display:'inline-flex',alignItems:'center',justifyContent:'center'}}>{f}</span>
+            {FINGER_NAMES[f]}
+          </span>
+        ))}
+        <span>○ açık tel</span>
+        <span>↓ aşağı · ↑ yukarı vuruş (sayıma göre)</span>
+      </div>
+
       {/* TAB Grid */}
       <div className="tab-display">
         <div className="tab-scroll" ref={scrollRef}
           onMouseDown={onMD} onMouseMove={onMM} onMouseUp={onMU} onMouseLeave={onMU}>
-          <div className="tab-grid">
+          {Array.from({length:rowCount},(_,row)=>{
+            const c0=row*rowCols
+            const c1=Math.min(cols,c0+rowCols)
+            return (
+          <div className="tab-grid" key={row} style={{marginBottom:18}}>
             {/* Ritim satırı */}
-            <div className="rhythm-row">
-              <div style={{width:28,flexShrink:0}}/>
-              {Array.from({length:COLS},(_,c)=>{
-                const r=rhythm[c]
-                return <div key={c} className={`r-cell ${r==='↓'?'r-down':r==='↑'?'r-up':''}`}>{r||''}</div>
+            <div className="rhythm-row" style={{height:16,marginBottom:0}}>
+              {Array.from({length:c1-c0},(_,i)=>{
+                const c=c0+i
+                const k=countOf(c,barCols)
+                return <div key={c} style={{
+                  width:44,flexShrink:0,textAlign:'center',fontFamily:'var(--mono)',fontSize:11,
+                  fontWeight:k==='&'?400:700,color:k==='&'?'var(--t3)':'var(--t1)',
+                  borderLeft:c>0&&c%barCols===0?'1px solid rgba(165,148,255,0.2)':'none',
+                }}>{k}</div>
+              })}
+            </div>
+            <div className="rhythm-row" style={{height:24}}>
+              {Array.from({length:c1-c0},(_,i)=>{
+                const c=c0+i
+                const r=rhythm[c]||strokeOf(c)
+                return <div key={c} className={`r-cell ${r==='↓'?'r-down':'r-up'}`} style={{width:44,flexShrink:0,fontSize:17}}>{r}</div>
               })}
             </div>
 
@@ -251,15 +329,17 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
                     background:`rgba(165,148,255,${0.15+si*0.05})`,
                     transform:'translateY(-50%)',pointerEvents:'none',
                   }}/>
-                  {Array.from({length:COLS},(_,c)=>{
+                  {Array.from({length:c1-c0},(_,i)=>{
+                    const c=c0+i
                     const note=grid[si][c]
-                    const noteIdx=note?notes.findIndex(n=>n.beat===note.beat&&n.string===note.string):-1
+                    const noteIdx=note?notes.findIndex(n=>noteKey(n)===noteKey(note)):-1
                     const isActive=noteIdx===activeIdx
-                    const isEditing=editing&&note&&editing.beat===note.beat&&editing.string===note.string
+                    const isEditing=editing&&note&&noteKey(editing)===noteKey(note)
                     const fc=note?FINGER_COLORS[note.finger]:null
+                    const sus=!note&&isSustained(grid[si],c)
 
                     // Ölçü çizgisi
-                    const isBarLine=c>0&&c%8===0
+                    const isBarLine=c>0&&c%barCols===0
 
                     return (
                       <div key={c} style={{
@@ -268,6 +348,8 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
                         position:'relative',cursor:note&&!playing?'pointer':'default',
                         borderLeft:isBarLine?'1px solid rgba(165,148,255,0.2)':'none',
                       }}>
+                        {sus&&<div style={{position:'absolute',left:0,right:0,top:'50%',height:3,
+                          background:'var(--purple2)',opacity:0.45,transform:'translateY(-50%)'}}/>}
                         {note&&(
                           <span
                             onClick={()=>!playing&&!isSample&&setEditing(note===editing?null:note)}
@@ -300,8 +382,10 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
                             }}>
                             {note.fret}
                             {note.finger>0&&(
-                              <span style={{fontSize:9,color:'inherit',opacity:0.6,fontWeight:400}}>
-                                ({note.finger})
+                              <span style={{width:15,height:15,borderRadius:'50%',marginLeft:3,
+                                background:FINGER_COLORS[note.finger],color:'#fff',fontSize:10,fontWeight:700,
+                                display:'inline-flex',alignItems:'center',justifyContent:'center'}}>
+                                {note.finger}
                               </span>
                             )}
                           </span>
@@ -313,6 +397,8 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
               </div>
             ))}
           </div>
+            )
+          })}
         </div>
         {editing&&!playing&&!isSample&&<EditPanel note={editing} onSave={handleSave} onClose={()=>setEditing(null)}/>}
       </div>
