@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db, engine
 from app.models.models import Base, SheetUpload, TabVersion, TabVote
-from app.services.omr_service import OMRService, GuitarMappingService, TrustScoreService
+from app.services.omr_service import OMRService, GuitarMappingService, TrustScoreService, InputRejected
 from app.services.tab_renderer import render_tab
 
 # Yüklenen dosya için en büyük boyut (bayt). Bu sınırın üstü 413 döner; OMR belleği ve süresi bu değerle sınırlanır.
@@ -28,6 +28,12 @@ MAX_TAB_BODY_BYTES = 1024 * 1024
 # Bir düzeltmedeki en fazla nota ve bir nota için kabul edilen en fazla kullanıcı düzeltmesi sürümü.
 MAX_EDIT_NOTES = 5000
 MAX_USER_EDITS_PER_UPLOAD = 200
+# OMR işleri aynı anda en fazla bu kadar çalışır (her biri yüz MB'lar bellek kullanabilir).
+OMR_MAX_CONCURRENT = 2
+# Bir OMR işi bu süreyi aşarsa 504 döner. İş thread'i iptal edilemez; yuva ancak iş bitince serbest kalır.
+OMR_TIMEOUT_SECONDS = 150
+# Yuva bu kadar beklenip hiç boşalmazsa 503 döner.
+OMR_QUEUE_WAIT_SECONDS = 5
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +102,24 @@ async def limit_tab_body(request: Request, call_next):
 omr_svc = OMRService()
 mapping_svc = GuitarMappingService()
 trust_svc = TrustScoreService()
+_omr_slots = asyncio.Semaphore(OMR_MAX_CONCURRENT)
+
+
+async def _run_omr(file_bytes: bytes, filename: str) -> dict:
+    """
+    OMR'yi yuva sınırıyla çalıştırır. Yuva, iş gerçekten bitince serbest kalır (zaman aşımında
+    bile thread çalışmaya devam ederse yuva dolu kalır; böylece bellek üst sınırı aşılmaz).
+    """
+    try:
+        await asyncio.wait_for(_omr_slots.acquire(), timeout=OMR_QUEUE_WAIT_SECONDS)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=503, detail="Sunucu meşgul, lütfen biraz sonra deneyin")
+    task = asyncio.ensure_future(asyncio.to_thread(omr_svc.process_file, file_bytes, filename))
+    task.add_done_callback(lambda _t: _omr_slots.release())
+    try:
+        return await asyncio.wait_for(asyncio.shield(task), timeout=OMR_TIMEOUT_SECONDS)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=504, detail="Dosya işlenirken zaman aşımı oluştu")
 
 
 class EditNote(BaseModel):
@@ -156,7 +180,10 @@ async def upload_sheet(
     if len(file_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Dosya çok büyük (en fazla 20 MB)")
     # OMR senkron ve ağır bir işlem; olay döngüsünü kilitlememesi için ayrı bir iş parçacığında çalışır.
-    result = await asyncio.to_thread(omr_svc.process_file, file_bytes, file.filename)
+    try:
+        result = await _run_omr(file_bytes, file.filename)
+    except InputRejected as e:
+        raise HTTPException(status_code=413, detail=str(e))
     music_hash = result["music_hash"]
     omr_data = result["omr_data"]
 

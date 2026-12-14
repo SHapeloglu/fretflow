@@ -45,6 +45,11 @@ TARGET_STAFF_SPACING_PX = 20.0
 # PDF sayfası render edilirken en fazla bu kadar piksel (gri, ~25 MB). Büyük sayfalarda
 # zoom bu bütçeye göre düşürülür; böylece dev bir sayfa bellek tüketemez.
 MAX_RENDER_PIXELS = 25_000_000
+# Görüntü girdisi için en büyük piksel sayısı (decode'dan önce, başlıktan kontrol edilir).
+MAX_IMAGE_PIXELS = 25_000_000
+# Zip (.mxl) arşivinin açıldığında en fazla bu kadar bayt olabilir ve sıkıştırma oranı bu değeri aşamaz.
+MAX_ARCHIVE_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+MAX_ARCHIVE_RATIO = 100
 DEFAULT_RENDER_ZOOM = 3.0
 
 TREBLE_MAP = {
@@ -79,6 +84,10 @@ def _measure_quarters(time_sig: str) -> float:
         return 4.0
 
 
+class InputRejected(Exception):
+    """Girdi, işlenmeden önce güvenlik sınırlarını aştığında fırlatılır (API 413 döner)."""
+
+
 class OMRService:
     """
     Hibrit OMR servisi.
@@ -90,6 +99,7 @@ class OMRService:
         Ana giriş noktası. Dosya uzantısına göre doğru parser'ı çağırır.
         """
         ext = Path(filename).suffix.lower()
+        self._check_input_size(file_bytes, ext)
 
         if ext in ('.xml', '.musicxml', '.mxl'):
             return self._parse_musicxml(file_bytes, suffix=ext if ext == '.mxl' else '.musicxml')
@@ -103,6 +113,36 @@ class OMRService:
             return self._parse_svg(file_bytes)
         else:
             return self._fallback()
+
+    @staticmethod
+    def _check_input_size(file_bytes: bytes, ext: str) -> None:
+        """
+        Açmadan önce kaynak boyutunu kontrol eder: görüntü piksel sayısı (başlıktan) ve
+        zip arşivi açılım boyutu/oranı. Sınır aşılırsa InputRejected fırlatır.
+        """
+        if ext in ('.png', '.jpg', '.jpeg', '.webp'):
+            from PIL import Image, UnidentifiedImageError
+            import io
+            try:
+                w, h = Image.open(io.BytesIO(file_bytes)).size  # yalnızca başlık okunur, piksel decode edilmez
+            except (UnidentifiedImageError, OSError):
+                return  # bozuk görüntü; mevcut akış fallback döndürür
+            if w * h > MAX_IMAGE_PIXELS:
+                raise InputRejected(f'Görüntü çok büyük ({w}x{h} piksel)')
+        elif ext == '.mxl' or file_bytes[:2] == b'PK':
+            import io
+            import zipfile
+            try:
+                with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
+                    infos = zf.infolist()
+            except zipfile.BadZipFile:
+                return  # zip değilse mevcut akış hatayı yönetir
+            total = sum(i.file_size for i in infos)
+            packed = sum(i.compress_size for i in infos)
+            if total > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
+                raise InputRejected('Arşiv açılınca çok büyük')
+            if packed and total / packed > MAX_ARCHIVE_RATIO:
+                raise InputRejected('Arşiv sıkıştırma oranı şüpheli')
 
     # ── MusicXML Parser (en doğru yol) ───────────────────────────
 
