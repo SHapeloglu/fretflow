@@ -30,6 +30,14 @@ from app.services.homr_engine import homr_binary, run_homr
 logger = logging.getLogger(__name__)
 
 MIDI_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B']
+# Önbellek sürümü: nota çıkarımı/yerleşim kuralları değiştiğinde artırılır. Hash'e
+# eklendiği için eski kayıtlar artık eşleşmez ve dosya yeniden işlenir (eski satırlar silinmez).
+OMR_CACHE_VERSION = 'v2'
+
+
+def _file_hash(file_bytes: bytes) -> str:
+    """Dosya içeriğinden önbellek anahtarı (sürüm dahil)."""
+    return hashlib.sha256(f'{OMR_CACHE_VERSION}:'.encode() + file_bytes).hexdigest()[:16]
 # Dolu nota başı: kutu içindeki koyu piksel oranı bu değerin üstündeyse dolu sayılır.
 PDF_FILLED_HEAD_RATIO = 0.6
 # Nota çizgisi aralığı hedefi (px): tespit kuralının ortasına denk gelir.
@@ -268,7 +276,7 @@ class OMRService:
             return self._fallback()
         result = self._parse_pdf(pdf_bytes)
         if result.get('source') != 'fallback':
-            result['music_hash'] = hashlib.sha256(file_bytes).hexdigest()[:16]
+            result['music_hash'] = _file_hash(file_bytes)
         return result
 
     def _parse_pdf_with_homr(self, file_bytes: bytes) -> Optional[dict]:
@@ -294,7 +302,7 @@ class OMRService:
             return None
         omr_data['source'] = 'homr_omr'
         # Önbellek anahtarı PDF baytlarından (PDF hattıyla aynı kural).
-        result['music_hash'] = hashlib.sha256(file_bytes).hexdigest()[:16]
+        result['music_hash'] = _file_hash(file_bytes)
         return result
 
     def _parse_pdf(self, file_bytes: bytes) -> dict:
@@ -528,7 +536,7 @@ class OMRService:
         content = (f"{omr_data.get('tempo')}-"
                    f"{omr_data.get('time_signature')}-"
                    f"{'|'.join(seq)}")
-        return hashlib.sha256(content.encode()).hexdigest()[:16]
+        return hashlib.sha256(f'{OMR_CACHE_VERSION}:{content}'.encode()).hexdigest()[:16]
 
 
 # ── Guitar Mapping ────────────────────────────────────────────────
@@ -810,7 +818,7 @@ class PDFOMRService:
             }
             # Hash dosyanın tamamından: yalnızca ilk sayfanın notalarından olsaydı
             # sayfa 2+ farklı iki PDF aynı önbellek kaydını paylaşırdı.
-            music_hash = hashlib.sha256(file_bytes).hexdigest()[:16]
+            music_hash = _file_hash(file_bytes)
             return {'music_hash': music_hash, 'omr_data': omr_data}
 
         except Exception as e:
