@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import UploadZone from './components/UploadZone'
 import TabList from './components/TabList'
 import TabViewer from './components/tab/TabViewer'
@@ -8,6 +8,13 @@ export default function App() {
   const [result,setResult]=useState(null)
   const [activeTab,setActiveTab]=useState(null)
   const {toasts,add}=useToast()
+  const [theme,setTheme]=useState(()=>{
+    try { return localStorage.getItem('fretflow-theme')==='light'?'light':'dark' } catch { return 'dark' }
+  })
+  useEffect(()=>{
+    document.documentElement.dataset.theme=theme
+    try { localStorage.setItem('fretflow-theme',theme) } catch { /* depolama kapalıysa sadece oturum boyunca */ }
+  },[theme])
   function handleResult(r) {
     setResult(r)
     const sorted=[...r.tabs].sort((a,b)=>b.trust_score-a.trust_score)
@@ -21,6 +28,8 @@ export default function App() {
         {result&&<span style={{fontSize:11,color:'var(--t3)',fontFamily:'var(--mono)'}}>{result.cache_hit?'🔁':'✨'} {result.music_hash}</span>}
         <div className="topbar-spacer"/>
         {result&&<button className="btn" onClick={()=>{setResult(null);setActiveTab(null)}}>Yeni yükle</button>}
+        <button className="btn" onClick={()=>setTheme(t=>t==='light'?'dark':'light')}
+          title="Açık / koyu tema">{theme==='light'?'🌙 Koyu':'☀️ Açık'}</button>
         <a href="/docs" target="_blank" className="btn">API Docs</a>
       </header>
       <div className="layout">
