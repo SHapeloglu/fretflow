@@ -14,6 +14,7 @@ from fastapi import FastAPI, UploadFile, File, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db, engine
@@ -358,24 +359,30 @@ async def vote_tab(tab_id: int, vote: dict, db: Session = Depends(get_db), _hiz=
     # ve skor bir oy geriden hesaplanır.
     db.flush()
 
-    all_votes = db.query(TabVote).filter(TabVote.tab_id == tab_id).all()
-    rate_votes = [v for v in all_votes if v.vote_type == "rate"]
-    acc_votes = [v for v in all_votes if v.vote_type == "accuracy"]
+    # Tüm oyları Python'a çekmek yerine tür başına toplamları veritabanında hesaplıyoruz
+    # (oy sayısı arttıkça istek süresi lineer büyüyordu).
+    toplamlar = {
+        tur: (adet, ws, tw)
+        for tur, adet, ws, tw in db.query(
+            TabVote.vote_type,
+            func.count(TabVote.id),
+            func.sum(TabVote.value * TabVote.user_level_weight),
+            func.sum(TabVote.user_level_weight),
+        ).filter(TabVote.tab_id == tab_id).group_by(TabVote.vote_type).all()
+    }
+    rate_adet, rate_ws, rate_tw = toplamlar.get("rate", (0, 0, 0))
+    acc_adet, acc_ws, acc_tw = toplamlar.get("accuracy", (0, 0, 0))
 
-    if rate_votes:
+    if rate_adet:
         # Ağırlıklı ortalama: yüksek seviyeli kullanıcıların oyu daha çok sayılır.
-        ws = sum(v.value * v.user_level_weight for v in rate_votes)
-        tw = sum(v.user_level_weight for v in rate_votes)
-        tab.rate_score = round(ws / tw, 2)
+        tab.rate_score = round(rate_ws / rate_tw, 2)
 
-    if acc_votes:
-        ws = sum(v.value * v.user_level_weight for v in acc_votes)
-        tw = sum(v.user_level_weight for v in acc_votes)
-        tab.accuracy_score = round(ws / tw, 2)
-        tab.accuracy_count = len(acc_votes)
+    if acc_adet:
+        tab.accuracy_score = round(acc_ws / acc_tw, 2)
+        tab.accuracy_count = acc_adet
 
     # vote_count yalnız beğeni (rate) oylarını sayar; doğruluk oylarının sayısı accuracy_count'tadır.
-    tab.vote_count = len(rate_votes)
+    tab.vote_count = rate_adet
     tab.trust_score = trust_svc.compute_trust_score(tab.accuracy_score, tab.rate_score)
     db.commit()
 

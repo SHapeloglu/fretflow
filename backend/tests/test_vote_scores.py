@@ -54,3 +54,24 @@ def test_rate_score_is_average_of_all_votes():
         client.post(f"/api/tab/{tab_id}/vote", json={"type": "rate", "value": 4})
         client.post(f"/api/tab/{tab_id}/vote", json={"type": "rate", "value": 2})
         assert _rate_score(tab_id) == 3.0
+
+
+def _tab_row(tab_id):
+    db = SessionLocal()
+    try:
+        return db.query(TabVersion).filter(TabVersion.id == tab_id).first()
+    finally:
+        db.close()
+
+
+def test_accuracy_votes_do_not_count_as_rate_votes():
+    with TestClient(main_module.app) as client:
+        tab_id = _upload_unique_tab(client)
+        client.post(f"/api/tab/{tab_id}/vote", json={"type": "rate", "value": 5})
+        client.post(f"/api/tab/{tab_id}/vote", json={"type": "accuracy", "value": 1})
+        client.post(f"/api/tab/{tab_id}/vote", json={"type": "accuracy", "value": 3})
+        tab = _tab_row(tab_id)
+        assert tab.vote_count == 1
+        assert tab.accuracy_count == 2
+        assert tab.accuracy_score == 2.0
+        assert tab.rate_score == 5.0
