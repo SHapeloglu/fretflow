@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap');
 :root{--bg0:#080810;--bg1:#0e0e1a;--bg2:#141426;--bg3:#1c1c32;--card:#1a1a2e;--border:#2a2a4a;--border2:#3a3a5a;--purple:#7c6fff;--purple2:#a594ff;--purple3:#4a40c0;--teal:#00d4aa;--teal2:#00f5c4;--amber:#f5a623;--amber2:#ffc654;--green:#22c55e;--red:#ff4d6d;--t1:#f0eeff;--t2:#a9a4cc;--t3:#5a5480;--mono:'JetBrains Mono',monospace;--sans:'Inter',system-ui,sans-serif;}
+:root[data-theme="light"]{color-scheme:light;--bg0:#f5f4fb;--bg1:#ffffff;--bg2:#eeecf8;--bg3:#e4e1f3;--card:#ffffff;--border:#dcd8ee;--border2:#c5bee2;--purple:#6a5cf0;--purple2:#5a4bd8;--purple3:#4a40c0;--teal:#008f75;--teal2:#00a88a;--amber:#c97f0a;--amber2:#a86a05;--green:#15803d;--red:#d62f4f;--t1:#1a1733;--t2:#4b4775;--t3:#7a76a0;}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 html{font-size:16px;-webkit-font-smoothing:antialiased;}
 body{background:var(--bg0);color:var(--t1);font-family:var(--sans);min-height:100vh;}
