@@ -130,7 +130,7 @@ export default function TabViewer({tabData,tabId,addToast,onEditSave}) {
   const cols=Math.max(MIN_COLS,lastCol+8)
   const barCols=measureCols(tabData?.time_signature)
   // TAB'ı nota satırı gibi okunabilir parçalara böl: her satır sabit sayıda ölçü.
-  const MEASURES_PER_ROW=4
+  const MEASURES_PER_ROW=2
   const rowCols=barCols*MEASURES_PER_ROW
   const rowCount=Math.max(1,Math.ceil(cols/rowCols))
   const {grid,rhythm}=buildGrid(notes,cols)
