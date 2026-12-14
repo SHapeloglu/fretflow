@@ -11,6 +11,7 @@ Katman 1 (Notadan Okunan): Pitch, Duration, Tempo, Time Signature
 Katman 2 (Sistem Üretilen): Fingering, String, Ritim ↓↑
 """
 import hashlib
+import itertools
 import math
 import re
 import tempfile
@@ -148,6 +149,7 @@ class OMRService:
                         'midi': midi,
                         'duration': dur,
                         'beat': round(beat, 2),
+                        'pos': round(offset, 3),
                     })
                 # Akor - en yüksek notayı al (melodi)
                 elif hasattr(element, 'pitches') and element.pitches:
@@ -163,6 +165,7 @@ class OMRService:
                         'midi': midi,
                         'duration': dur,
                         'beat': round(beat, 2),
+                        'pos': round(offset, 3),
                     })
 
             omr_data = {
@@ -225,6 +228,7 @@ class OMRService:
                     notes.append({
                         'pitch': pitch, 'midi': midi,
                         'duration': dur, 'beat': round(beat, 2),
+                        'pos': round(offset, 3),
                     })
                 elif hasattr(element, 'pitches') and element.pitches:
                     top = max(element.pitches, key=lambda p: p.midi)
@@ -233,6 +237,7 @@ class OMRService:
                         'pitch': pitch, 'midi': top.midi,
                         'duration': float(element.duration.quarterLength),
                         'beat': round((float(element.offset) % measure_ql) + 1.0, 2),
+                        'pos': round(float(element.offset), 3),
                     })
 
             omr_data = {
@@ -532,17 +537,27 @@ class GuitarMappingService:
     """Katman 2: Sistem Üretilen — fingering, string, ritim ↓↑"""
     STRING_OPEN_MIDI = [64, 59, 55, 50, 45, 40]  # e B G D A E
 
+    # Parmak/tel yerleşimi ağırlıkları (tahmini değerlendirme için; değiştirilebilir)
+    STRING_STEP_COST = 0.3     # ardışık olaylar arası tel farkı başına
+    HAND_MOVE_COST = 0.6       # el pozisyonunun bir perde kayması başına
+    STRETCH_COST = 2.0         # 4 perdelik pencereyi aşan her perde başına
+    FRET_HEIGHT_COST = 0.03    # perde numarası başına (düşük pozisyon tercihi)
+    MAX_CANDIDATES = 3         # nota başına denenecek (tel, perde) adayı
+    BEAM_WIDTH = 16
+    MAX_FRET = 12
+
     def map_notes_to_tab(self, omr_data: dict) -> dict:
         notes = omr_data.get('notes', [])
         tempo = omr_data.get('tempo', 120)
         time_sig = omr_data.get('time_signature', '4/4')
-        tab_notes, prev = [], None
+        midis = [n.get('midi') or self._pitch_to_midi(n['pitch']) for n in notes]
+        placed = self._plan_fingering(notes, midis)
 
-        for note in notes:
-            midi = note.get('midi') or self._pitch_to_midi(note['pitch'])
-            m = self._best_pos(midi, prev)
+        tab_notes = []
+        for note, m in zip(notes, placed):
             tab_notes.append({
                 'beat': note['beat'],
+                **({'pos': note['pos']} if 'pos' in note else {}),
                 'pitch': note['pitch'],
                 'duration': note['duration'],
                 'string': m['string'],
@@ -551,30 +566,94 @@ class GuitarMappingService:
                 'rhythm': self._rhythm(note, time_sig),
                 'source': note.get('source', 'system'),
             })
-            prev = m
 
         return {'tempo': tempo, 'time_signature': time_sig, 'notes': tab_notes}
 
-    def _best_pos(self, midi, prev):
-        candidates = []
+    def _candidates(self, midi):
+        """Bir perde için (tel, perde) adayları; düşük perdeliler önce, en fazla MAX_CANDIDATES."""
+        out = []
         for i, open_midi in enumerate(self.STRING_OPEN_MIDI):
             fret = midi - open_midi
-            if 0 <= fret <= 12:
-                cost = (abs(fret - (prev['fret'] if prev else 0))
-                        + abs(i - (prev['string']-1 if prev else 2)) * 0.5)
-                candidates.append({
-                    'string': i+1, 'fret': fret,
-                    'finger': self._finger(fret, prev), 'cost': cost,
-                })
-        return (min(candidates, key=lambda c: c['cost'])
-                if candidates else {'string':1,'fret':0,'finger':0})
+            if 0 <= fret <= self.MAX_FRET:
+                out.append((i + 1, fret))
+        out.sort(key=lambda sf: sf[1])
+        return out[:self.MAX_CANDIDATES]
 
-    def _finger(self, fret, prev):
-        if fret == 0:
-            return 0
-        if prev and prev['fret'] > 0:
-            return max(1, min(4, prev.get('finger', 1) + fret - prev['fret']))
-        return min(4, max(1, fret))
+    def _plan_fingering(self, notes, midis):
+        """Tüm notalar için (tel, perde, parmak) yerleşimini ışın araması ile bulur.
+
+        Aynı pos'ta çalınan notalar bir olay (akor) oluşturur; pos'suz (eski) veride
+        her nota ayrı olaydır. Her olayda el pozisyonu p seçilir: parmak 1–4, perde
+        p..p+3 aralığında olacak şekilde parmak = perde - p + 1 atanır. Açık tel
+        parmak kullanmaz (0). Tel değişimi, el hareketi ve perde yüksekliği birlikte
+        minimize edilir. Kesin doğruluk garantisi yoktur; tahmindir.
+        """
+        placed = [None] * len(notes)
+        events = []  # (nota indeksleri, her nota için aday listesi)
+        last_key = None
+        for i, note in enumerate(notes):
+            cands = self._candidates(midis[i])
+            if not cands:
+                placed[i] = {'string': 1, 'fret': 0, 'finger': 0}  # desteklenmeyen perde
+                last_key = None
+                continue
+            key = ('pos', note['pos']) if 'pos' in note else None
+            if key is not None and events and key == last_key:
+                events[-1][0].append(i)
+                events[-1][1].append(cands)
+            else:
+                events.append(([i], [cands]))
+            last_key = key
+
+        # Beam durumu: (maliyet, el pozisyonu, son tel (ortalama), geri izleme zinciri)
+        beam = [(0.0, 1, 3.0, None)]
+        for _, cand_lists in events:
+            combos = [c for c in itertools.product(*cand_lists)
+                      if len({s for s, _ in c}) == len(c)]
+            if not combos:  # aynı telde çakışan akor: en düşük perdeli adaylarla devam
+                combos = [tuple(c[0] for c in cand_lists)]
+            children = {}
+            for cost, p, last_s, back in beam:
+                for combo in combos:
+                    add, p_new = self._event_cost(combo, p, last_s)
+                    new_last = sum(s for s, _ in combo) / len(combo)
+                    key = (p_new, round(new_last, 2))
+                    total = cost + add
+                    if key not in children or total < children[key][0]:
+                        children[key] = (total, p_new, new_last, (back, combo, p_new))
+            beam = sorted(children.values(), key=lambda st: st[0])[:self.BEAM_WIDTH]
+
+        # En iyi yolu geriye doğru izle
+        back = min(beam, key=lambda st: st[0])[3]
+        for indices, _ in reversed(events):
+            prev_back, combo, p_ev = back
+            for idx, (s, f) in zip(indices, combo):
+                finger = 0 if f == 0 else min(4, f - p_ev + 1)
+                placed[idx] = {'string': s, 'fret': f, 'finger': finger}
+            back = prev_back
+        return placed
+
+    def _event_cost(self, combo, p_prev, last_s):
+        """Bir olayın (akor/nota) maliyeti ve olaydaki el pozisyonu."""
+        strings = [s for s, _ in combo]
+        frets = [f for _, f in combo if f > 0]
+        cost = self.STRING_STEP_COST * abs(sum(strings) / len(strings) - last_s)
+        cost += self.FRET_HEIGHT_COST * sum(frets)
+        if not frets:
+            return cost, p_prev  # yalnızca açık teller: el yerinde kalır
+
+        lo, hi = min(frets), max(frets)
+        span = hi - lo
+        if span > 3:
+            cost += self.STRETCH_COST * (span - 3)
+        # El pozisyonu zaten pencerede ise yerinde kalır; değilse en düşük
+        # notaya indeks parmağı gelecek şekilde kayar.
+        if hi - 3 <= p_prev <= lo:
+            p = p_prev
+        else:
+            p = lo
+            cost += self.HAND_MOVE_COST * abs(p - p_prev)
+        return cost, p
 
     def _rhythm(self, note, time_sig):
         beat = note.get('beat', 1)
@@ -718,6 +797,7 @@ class PDFOMRService:
                         'midi': n['midi'],
                         'duration': n['duration'],
                         'beat': round((offset % measure_ql) + 1.0, 2),
+                        'pos': round(offset, 3),
                     })
                     offset += n['duration']
 
