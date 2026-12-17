@@ -1,15 +1,18 @@
 # TASK.md — Şu Anki Görev
 
-## 🟢 SON DURUM (2026-11-19)
+## 🟢 SON DURUM (2026-12-17)
 
-- PR #13 ve PR #14 `main`'de; sunucuya dağıtıldı ve doğrulandı (SESSION.md §21).
-- Tur 2'nin yüksek öncelikli bulguları (upload sınırı, async OMR, IndexError, 6/8 beat,
-  temp dosya, `.mxl`, PDF hash) kapandı.
-- PR #15 (dokümanlar) ve PR #16 (pytest altyapısı, 11 test) main'de.
-- Sıradaki iş: PDF/görüntü ritmi (`duration`). OMR ölçüm vakaları için ground truth
-  bekleniyor; olmadan ritim koduna başlanmamalı.
-- Sahip kararı bekleyenler: canlı DB verisi (users/votes 0), reboot testi, `fretflow.dehateknikservis.com`
-  vhost/sertifika kararı, eski Docker `fretflow` container ve AutoSleep kaydı, `postgresql.service` wrapper.
+- Aralık 2026 çalışmaları `main`'de ve (backend/frontend) sunucuya dağıtıldı: PR #28–#34
+  (TAB satır sarma ve parmak tahmini, 2 ölçü/satır, açık tema, OMR önbellek sürümü,
+  `/edit` doğrulaması, OMR girdi sınırları, oy skoru toplama). Ayrıntı: SESSION.md §24.
+- DB yedeği doğrulandı (2026-12-14): `postgres-ortak` gece `pg_dumpall` + restic snapshot.
+  Yedekler aynı sunucuda; dışa kopya yok.
+- Sıradaki iş: güvenlik/altyapı backlog'u (bağımlılık güncellemeleri, `/vote` tekilleştirme
+  kararı, systemd kullanıcı/bellek sınırı, nginx hız sınırı ve HSTS). Her biri ayrı PR/onay.
+- PDF/görüntü ritmi ve OMR ölçüm vakaları için ground truth hâlâ bekleniyor.
+- Sahip kararı bekleyenler: oy tekilleştirme yöntemi (tarayıcı token'ı mı, IP+UA özeti mi),
+  reboot testi, `fretflow.dehateknikservis.com` vhost/sertifika kararı, eski Docker `fretflow`
+  container ve AutoSleep kaydı, `postgresql.service` wrapper, dışa yedek kopyası.
 
 ---
 
@@ -146,4 +149,4 @@ değil; sadece bu tek sayfa için geçerli.
 
 - MusicXML/MIDI pipeline'ları (zaten music21 ile güvenilir, dokunulmadı)
 - Görüntü (PNG/JPG) pipeline'ı — ayrı, benzer ama farklı kod yolu
-- `GuitarMappingService` (tab'a çevirme) — pitch doğru gelirse sorunsuz çalışır
+- `GuitarMappingService` parmak/perde tercihi (PR #28'de beam search ile yeniden yazıldı; alternatif akort/capo BACKLOG'da)

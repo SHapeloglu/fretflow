@@ -412,6 +412,63 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 ---
 
+## 24. 2026-11-26 – 2026-12-17 — TAB görüntüleyici, önbellek, sertleştirme ve yedek doğrulama
+
+> Not: Bu bölüm oturum özetinden yeniden derlendi. Kod tarafı git geçmişinde (PR #27–#34) doğrulandı.
+
+### Merge edilen PR'lar (git geçmişi)
+
+| PR | Commit | Konu |
+|---|---|---|
+| #24 | 37c9dcd | SVG nota yükleme (SVG → PDF → mevcut OMR hattı) |
+| #25 | ea322d0 | Frontend `playGuitarNote` hata yakalama |
+| #26 | 66fe78d | PDF/SVG ölçek, baş merkezi ve nota başlangıcı düzeltmesi |
+| #27 | 52540c0 | `homr` için isteğe bağlı süreç sarmalayıcısı (varsayılan kapalı) |
+| #28 | 9ca6da6 | TAB satır sarma, parmak tahmini (beam search), vuruş/sayım satırları |
+| #29 | 2972be7 | TAB satırları ekrana sığacak şekilde 2 ölçüye indirildi (4 ölçü taşıyordu) |
+| #30 | dd03257 | Açık tema + üst çubukta tema düğmesi (varsayılan koyu, `localStorage` `fretflow-theme`) |
+| #31 | a59691f | OMR önbellek anahtarına sürüm (`v2:`) eklendi |
+| #32 | 63204c7 | `/api/tab/{id}/edit` şema doğrulaması, 1 MB gövde sınırı, oy/düzenleme tavanları |
+| #33 | cedf93e | OMR girdi sınırları (görüntü piksel tavanı, zip açılım sınırı), OMR yuva (2) ve zaman aşımı (150 sn) |
+| #34 | c375a7b | Oy skorları veritabanında toplanıyor (tüm oylar Python'a çekilmiyordu) |
+
+### Sunucu dağıtımları (onaylı)
+
+- **Frontend (#29, #30):** `/var/www/fretflow` güncellendi; yedek `/var/www/fretflow.bak_20261214135538`.
+- **Backend #31:** `omr_service.py`; yedek `omr_service.py.bak_20261214135050`.
+- **Backend #32:** `main.py`; yedek `main.py.bak_20261214140839`.
+- **Backend #33:** `main.py` ve `omr_service.py`; yedekler `*.bak_20261214141846`. Üretimde 12000×12000 PNG → 413, 60 MB açılan zip → 413; ikisi de DB'ye yazılmadan reddedildi.
+- **Backend #34:** yalnızca `main.py`; yedek `main.py.bak_20261214_vote`. md5 yerel `main` ile eşleşti, `/health` 200 (yeniden başlatmadan ~18 sn sonra), site 200, günlükte hata yok. Canlı oy gönderilmedi (kayıt yazardı).
+- Dağıtım öncesi sunucudaki dosya md5'i beklenen önceki sürümle eşleşti.
+
+### Önbellek hatası (kök neden ve ders)
+
+- Belirti: MIDI/MXL yeniden yüklenince parmak/vuruş eski kalıyordu.
+- Kök neden: `music_hash` önbellek isabetinde saklı (eski mantıkla üretilmiş) TAB'ı döndürüyordu.
+- Düzeltme: `OMR_CACHE_VERSION = 'v2'` hash'e katıldı (PR #31).
+- Hatalı tavsiye: "Yeniden yüklersen yeni parmaklar gelir" demiştim; bu yanlıştı. Önbellek sürümü değişmeden yeniden yükleme eski sonucu verirdi.
+
+### DB yedeği doğrulaması (2026-12-14, salt okunur)
+
+- `postgres-ortak` (Docker, `fretflow_db` dahil) için `/opt/postgres-ortak/yedek_al.sh` her gece 03:50'de `pg_dumpall` alıyor, gzip'liyor, 14 gün saklıyor (`/root/yedekler/postgres-ortak/`).
+- Son dosya gzip bütünlük testinden geçti; `fretflow_db` içeriği dosyada görüldü.
+- Restic gece snapshot'ı (`/opt/yedek/restic_yedek.sh`, 04:30) `/root/yedekler` ve diğer kritik dizinleri içeriyor; son çalışma hatasız (snapshot `82d13eba`, depo 36 GB).
+- **Açık risk:** Yedekler aynı sunucuda. Sunucu kaybında hepsi birlikte kaybolur. Dışa (ayrı makine/bulut) kopya yok.
+
+### Açık kalanlar
+
+- Oy tekilleştirme: anonim oyda kimlik yok. Karar bekliyor (tarayıcı token'ı önerilir; `tab_votes`'a kolon + `ALTER` gerekir).
+- Bağımlılık güncellemeleri: `python-multipart`, `starlette`, `pillow` vb. (ayrı PR, önce temiz venv'de test).
+- systemd: root yerine ayrı kullanıcı ve `MemoryMax` (sunucu değişikliği, ayrı onay).
+- nginx: `limit_req` ve HSTS (sunucu değişikliği, ayrı onay).
+- Dışa yedek kopyası (sunucu sahibi kararı).
+- Açık tema görsel kontrolü (çizgi/ölçü kontrastı) tarayıcıda yapılmadı.
+- Eşzamanlılık yuvası gerçek paralel yükte ölçülmedi; zaman aşımında thread iptal edilemiyor.
+- `homr` üretim kararı (AGPL-3.0 kod / CC BY-SA ağırlıklar) lisans incelemesi bekliyor.
+- OMR ölçüm vakaları (ground truth) hâlâ yok; PDF ritmi eşikleri gerçek görüntülerle ayarlanmadı.
+
+---
+
 ## Debug Log / Dosya Envanteri (sunucuda)
 
 - `/tmp/omr_debug_log.txt` … `/tmp/omr_debug_log7.txt` — kronolojik debug

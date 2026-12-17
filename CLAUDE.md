@@ -30,7 +30,7 @@ sistem notaları tespit edip gitar üzerinde çalınabilir pozisyonlara
 | systemd unit | `fretflow.service`: `enabled`, `Restart=always`; `After`/`Wants=docker.service` (`postgresql.service` bağımlılığı 2026-11-09'da kaldırıldı). Yedek: `/etc/systemd/system/fretflow.service.bak_20261109212332` |
 | SSH erişimi | `ssh -i ~/.ssh/contabo_95_111_242_96_ed25519 -o IdentitiesOnly=yes root@95.111.242.96` (varsayılan anahtar çalışmaz; `IdentitiesOnly` gerekli) |
 | SECRET_KEY | Zorunlu (varsayılan yok). Değeri yalnızca sunucudaki `.env` içinde; repoda ve dokümanda yok |
-| Sunucu yedekleri | Geçiş dump'ı: `/root/yedekler/fretflow-gecis-20261018-2121/fretflow_db.dump`; `.env` yedeği: `/opt/fretflow/backend/.env.bak_20261109095730` (gizli değer içerir) |
+| Sunucu yedekleri | Geçiş dump'ı: `/root/yedekler/fretflow-gecis-20261018-2121/fretflow_db.dump`; `.env` yedeği: `/opt/fretflow/backend/.env.bak_20261109095730` (gizli değer içerir). Günlük DB yedeği: `postgres-ortak` `pg_dumpall` 03:50 → `/root/yedekler/postgres-ortak/` (14 gün); restic gece snapshot'ı 04:30 (2026-12-14 doğrulandı). Yedekler aynı sunucuda; dışa kopya yok |
 | Test PDF | `/tmp/nota.pdf` (kaynağı: `cp "/var/tmp/Yeni Proje.pdf" /tmp/nota.pdf`) |
 | Test PNG (oemer için render edilmiş) | `/tmp/nota_page1.png` (3x zoom, PyMuPDF ile üretildi) |
 | Debug çıktı dizini | `/tmp/omr_debug/` (crop/binary/no_staff/no_stems/overlay PNG'leri, staff başına) |

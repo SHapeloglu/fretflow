@@ -24,12 +24,32 @@ Aktif iş `TASK.md`'de (OMR kalite kararı: oemer 2/10 vs OpenCV 0/10; eşik ge�
 
 ### Tab çıktısı iyileştirmeleri
 - **Kategori:** yeni özellik
-- **Notlar:** `GuitarMappingService` için alternatif akort (Drop D, DADGAD), capo, parmak pozisyonu tercihi; MusicXML/MIDI yolu güvenilir olduğundan ilk orada denenebilir.
+- **Durum (2026-12-17):** Parmak tahmini (beam search) ve vuruş/sayım satırı PR #28 ile geldi; açık kalanlar alternatif akort ve capo.
+- **Notlar:** `GuitarMappingService` için alternatif akort (Drop D, DADGAD), capo; MusicXML/MIDI yolu güvenilir olduğundan ilk orada denenebilir.
 
 ### Oy kimliği ve tekrar oy engeli (kimlik doğrulama yok)
 - **Kategori:** güvenlik / yeni özellik
 - **Neden:** Anonim oylar `user_id=NULL` ile yazılıyor (PR #7). Aynı kişi aynı TAB'a defalarca oy verebilir.
 - **Notlar:** `tab_votes`'a bir oy kimliği kolonu (ör. IP+UA özeti) eklemek şema değişikliği gerektirir (`create_all` kolon eklemez; ALTER gerekir). Giriş sistemi için önce tasarım kararı (oturum/token).
+- **Durum (2026-12-17):** Oy skoru toplama düzeltildi (PR #34, veritabanında toplama). Tekilleştirme yöntemi (tarayıcı token'ı mı, IP+UA özeti mi) sahibinin kararını bekliyor; token önerilir.
+
+### Bağımlılık güncellemeleri (güvenlik)
+- **Kategori:** güvenlik / teknik borç
+- **Neden:** Denetimde açıklıklı sürümler: `starlette` 0.37.2, `python-multipart` 0.0.9, `pillow` 10.3.0, `python-jose` 3.3.0, `requests`, `urllib3`, `cryptography`, `jinja2`, `aiohttp`, `orjson`, `setuptools` vb. Üretim venv'inde `requirements.txt` dışı paketler de var.
+- **Notlar:** Temiz bir venv'de tek tek yükseltip testleri koşmak; `pillow` ve `starlette`/`fastapi` büyük sıçrama. Production venv'e dokunmadan önce sunucu sahibine danışılmalı. Ayrı PR.
+
+### Sunucu sertleştirme
+- **Kategori:** güvenlik / altyapı
+- **Notlar:** `fretflow.service` root olarak çalışıyor ve `MemoryMax` yok (ayrı kullanıcı + bellek/CPU sınırı). nginx'te `limit_req` ve HSTS yok. Her biri sunucu değişikliği; ayrı onay ve yedek gerekir.
+
+### Veritabanı yedeğinin dışa kopyası
+- **Kategori:** altyapı / veri güvenliği
+- **Neden:** Günlük `pg_dumpall` (`/root/yedekler/postgres-ortak/`) ve restic snapshot'ı aynı sunucuda (2026-12-14 doğrulandı). Sunucu kaybında hepsi birlikte gider.
+- **Notlar:** Dışa (başka makine/bulut) kopya ve geri yükleme provası. Hangi hedefin kullanılacağı sahibinin kararı.
+
+### Async endpoint'lerde senkron DB çağrıları
+- **Kategori:** teknik borç / performans
+- **Notlar:** Endpoint'ler `async def` içinde senkron SQLAlchemy kullanıyor; yük altında event loop'u bloklayabilir. `def` endpoint'lere çevirmek veya async sürücüye geçmek.
 
 ### CORS (tamamlandı — PR #7, #10)
 - Origin listesi `backend/app/main.py` içinde sabit (4 girdi: `fretflow.dehateknikservis.com`, `selimkilic.online`, `localhost:5173`, `127.0.0.1:5173`). Konfigürasyondan okunması isteğe bağlı iyileştirme.
