@@ -2,7 +2,7 @@
 
 > Bu dosya `omr_service.py`'nin yapısını anlatır. Kod değiştikçe güncellenmeli.
 
-## Repo ve Kod Durumu (2026-11-19)
+## Repo ve Kod Durumu (2026-12-17)
 
 - Üretim kodu `backend/` altındadır (`backend/app/...`). Kök `app/` ve
   `smart-tab/` kaldırıldı (PR #1).
@@ -16,7 +16,7 @@
     `selimkilic.online`, `localhost:5173`, `127.0.0.1:5173`; `allow_credentials=False`.
   - Yükleme (`POST /api/upload`, PR #13/#14): 20 MB üstü 413 (`MAX_UPLOAD_BYTES`); OMR
     `asyncio.to_thread` ile çalışır; `source == 'fallback'` ise önbellek ve DB atlanır,
-    `id`/`upload_id` `None` döner. PDF önbellek hash'i dosyanın tamamından (`sha256`) üretilir.
+    `id`/`upload_id` `None` döner. Önbellek anahtarı `v2:` önekli sha256 özetidir (PR #31).
   - Oy (`POST /api/tab/{id}/vote`): tür `rate`/`accuracy`, değer 0–5; oy
     `user_id=NULL` ile yazılır (anonim). Kimlik doğrulama yok; tekrar oy engeli yok.
 - `SECRET_KEY` zorunludur (PR #4). `pymupdf==1.28.0` sabitli (PR #2).
@@ -33,7 +33,19 @@
   `postgres-ortak` (127.0.0.1:5434) içindeki `fretflow_db` veritabanına,
   `uygulama` rolüyle bağlanır. Yerel PostgreSQL 5432 kullanılmıyor. Ayrıntı: SESSION.md §19.
 - Servis katmanında `OMRService`, `GuitarMappingService`, `TrustScoreService`
-  ve `PDFOMRService` sınıfları vardır (dosya 761 satır, 2026-11-19).
+  ve `PDFOMRService` sınıfları vardır (dosya 1070 satır, 2026-12-17).
+- **Oy skoru (PR #34):** `vote_tab` tür başına `count/sum` sorgusuyla skor hesaplar; tüm oylar
+  Python'a çekilmez. Skor semantiği: `rate_score` ağırlıklı ortalama, `vote_count` yalnız beğeni,
+  `accuracy_count` yalnız doğruluk oyları.
+- **OMR yürütme ve sınırlar (PR #33):** `_run_omr` ile OMR `asyncio.to_thread` içinde çalışır;
+  `OMR_MAX_CONCURRENT=2` yuva (5 sn içinde alınamazsa 503), `OMR_TIMEOUT_SECONDS=150` (aşılırsa 504).
+  Zaman aşımında thread iptal edilmez; yuva iş bitene kadar dolu kalır. Girdi reddi (`InputRejected`)
+  413 döner: görüntü piksel tavanı (`MAX_IMAGE_PIXELS`), zip açılım tavanı (`MAX_ARCHIVE_UNCOMPRESSED_BYTES`
+  ve oran sınırı).
+- **OMR önbellek anahtarı (PR #31):** `OMR_CACHE_VERSION = 'v2'`; hash `v2:` önekiyle üretilir.
+  Eski sürümle üretilmiş kayıtlar yeni anahtarla eşleşmez.
+- **`/edit` (PR #32):** `EditRequest` şema doğrulaması (telleri 1–6, perde 0–24, parmak 0–4,
+  not sayısı en fazla 5000), gövde 1 MB ile sınırlı (aşarsa 413), upload başına 200 düzenleme (aşarsa 429).
 
 ### Parser hata davranışı
 

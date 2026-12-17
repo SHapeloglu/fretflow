@@ -268,6 +268,12 @@ print('Dogruluk:', sum(a == b for a, b in zip(omr, beklenen)), '/10')
       entegrasyonu eklemek, eski custom pipeline'ı kademeli olarak
       devre dışı bırakmak
 - [ ] Görüntü (PNG/JPG) pipeline'ını da benzer şekilde değerlendirmek
+- [x] TAB görüntüleyici: satır sarma (2 ölçü/satır), parmak tahmini, vuruş/sayım satırı, açık tema (PR #28–#30)
+- [x] OMR önbellek sürümü, `/edit` doğrulaması, OMR girdi sınırları ve yuva/zaman aşımı (PR #31–#33)
+- [x] Oy skorlarını veritabanında toplama (PR #34)
+- [ ] Oy tekilleştirme (anonim oy kimliği; şema değişikliği gerektirir)
+- [ ] Bağımlılık güncellemeleri ve sunucu sertleştirme (systemd kullanıcısı, nginx hız sınırı, HSTS)
+- [ ] Dışa yedek kopyası (şu an yedekler aynı sunucuda)
 
 ## Proje Dokümanları
 
