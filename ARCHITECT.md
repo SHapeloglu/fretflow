@@ -141,11 +141,11 @@ yolunu da etkiler. Görüntü yolunun pitch doğruluğu ayrıca ölçülmedi.
 
 ### `PDFOMRService` — pitch bugları burada, değiştirilmesi/kaldırılması değerlendiriliyor
 
-Metodlar (satır numaraları 2026-11-09 itibarıyla): `process_pdf` (544),
-`_group_staff_lines` (598), `_detect_treble_staffs` (623),
-`_detect_notes_in_staff` (677), `_detect_tempo_pdf` (726),
-`_detect_time_sig_pdf` (740). `_split_blob` PR #14 ile kaldırıldı. Satır numaraları
-2026-11-09'a ait; güncel yer için fonksiyon adıyla arayın.
+Metodlar (satır numaraları 2026-12-17 itibarıyla): `process_pdf` (810),
+`_group_staff_lines` (868), `_detect_treble_staffs` (893),
+`_detect_notes_in_staff` (982), `_detect_tempo_pdf` (1040),
+`_detect_time_sig_pdf` (1054). `_split_blob` PR #14 ile kaldırıldı. Satır numaraları
+değişebilir; güncel yer için fonksiyon adıyla arayın.
 
 `TREBLE_MAP` sözlüğü (hem modül seviyesinde hem `PDFOMRService` sınıfı
 içinde ayrı ayrı tanımlı — ikisi de düzeltildi), staff üzerindeki "step"
@@ -208,9 +208,9 @@ TREBLE_MAP = {
        return staves
    ```
 
-4. **`_detect_notes_in_staff(gray_raw, staff_ys, spacing)`** — 2026-11-09'da satır 677'de
-   başlıyor. `x_start = int(gray_raw.shape[1] * 0.15)` ile sol %15 (clef
-   alanı) crop'tan atlanır — **tablo çıktılarındaki x, bu crop'un LOKAL
+4. **`_detect_notes_in_staff(gray_raw, staff_ys, spacing)`** — 2026-12-17 itibarıyla satır 982'de
+   başlıyor. Başlangıç x'i `_staff_note_start_x(...)` ile hesaplanır (PR #26 ile eski sabit
+   %15 kesimi yerine; clef alanı atlanır) — **tablo çıktılarındaki x, bu crop'un LOKAL
    koordinatı; FINAL nota listesindeki cx ise `cx+x_start` ile MUTLAK
    koordinat** (bu ayrım debug'da kafa karıştırdı, unutma).
    ```python

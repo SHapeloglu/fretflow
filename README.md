@@ -103,7 +103,8 @@ planlanıyor.
 
 ## Teknoloji Yığını
 
-- **Python 3.12**, FastAPI (production'da `uvicorn`, 2 worker ile çalışıyor)
+- **Python 3.12**, FastAPI `0.111.0` (production'da `uvicorn`, 2 worker ile çalışıyor)
+- **Pillow** (`10.3.0`) — görüntü boyutu kontrolü (OMR girdi sınırları)
 - **OpenCV** (`opencv-python-headless==4.9.0.80`) — görüntü işleme, staff/nota tespiti
 - **NumPy** (`1.26.4`)
 - **PyMuPDF** (`fitz`, `1.28.0`) — PDF → görüntü render
