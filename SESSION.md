@@ -20,7 +20,7 @@
 | **SECRET_KEY** | ✅ Varsayılan kaldırıldı, zorunlu (PR #4). Sunucu `.env` içinde 64 karakterlik değer var (değer repoda yok) |
 | **omr_service.py (repo ↔ sunucu)** | ✅ AST düzeyinde aynı; sunucuda yalnızca fazladan docstring/yorum var. `TREBLE_MAP` düzeltmesi iki tarafta da var |
 | **Servis DB bağlantısı** | ✅ Çözüldü — uygulama Docker `postgres-ortak` (127.0.0.1:5434) / `fretflow_db` / `uygulama` rolüne bağlı; `/health` 200. Veri eşleşmesi sahibi teyidi bekliyor (bkz. §19) |
-| **fretflow.service enable durumu** | ✅ `enabled` + `active`, `Restart=always` (2026-11-11 doğrulandı). Reboot testi yapılmadı (bkz. §20) |
+| **fretflow.service enable durumu** | ✅ `enabled` + `active`, `Restart=always` (2026-11-11 doğrulandı). Reboot sonrası kendiliğinden kalktığı gözlemlendi (2026-12-30, planlanmamış; bkz. §26) |
 | **Güvenlik** | ✅ CORS allowlist (PR #7/#10); oylar `user_id=NULL` (PR #7). ⚠️ Tekrar oy engeli ve kimlik doğrulama henüz yok (BACKLOG.md) |
 | **Dış alan adı** | ✅ Canlı alan adı `selimkilic.online`. `fretflow.dehateknikservis.com` yayında değil (vhost pasif, sertifika yok) — karar bekliyor (§20) |
 
@@ -263,7 +263,7 @@ sunucu bilgileri kullanıcı doğrulamasıydı; sonraki SSH kontrolleri §20'de.
 
 ### Açık kalanlar
 
-- ~~`fretflow.service` enable durumu teyit bekliyor~~ — 2026-11-11'de `enabled` (§20). Reboot testi hâlâ açık.
+- ~~`fretflow.service` enable durumu teyit bekliyor~~ — 2026-11-11'de `enabled` (§20). Reboot sonrası açılış 2026-12-30'da planlanmadan gözlemlendi (§26).
 - Docker `fretflow` container'ı: §20'de `restart=no`, `exited` olarak doğrulandı; silinmedi.
 - ~~CORS `*` ve `user_id=1` sabiti~~ — düzeltildi (PR #7, #10); tekrar oy engeli açık.
 - ~~oemer testi bekliyor~~ — yapıldı (§20).
@@ -480,9 +480,26 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 - `/opt/oemer_venv` **yok**. Docker `fretflow` konteyneri ve imajı **yok**. AutoSleep (`ek_projeler.py`) kaydında `fretflow` yok (2026-11-25'te silinmiş).
 - Kök `/opt/fretflow/app/` ve `/opt/fretflow/smart-tab/` eski kopyaları **duruyor** (repoda yok; BACKLOG'a eklendi).
-- `postgresql.service`: `active` ama `disabled`. Reboot testi hâlâ yapılmadı (sunucu 2026-10-18'den beri açık).
+- `postgresql.service`: `active` ama `disabled`. Bu notun yazıldığı sırada reboot yoktu (sunucu 2026-10-18'den beri açıktı); aynı gün 13:08'de sunucu kendiliğinden yeniden başladı, bkz. §26.
 - `fretflow.service`: `ActiveEnterTimestamp` 2026-12-26 06:42 (bu oturum o tarihte yeniden başlatma yapmadı). `NRestarts=0`, `Result=success`; journal bu aralık için kayıt göstermedi, neden belirlenemedi. `main.py` md5'i PR #34 sürümüyle aynı (`1bc8ae0…`), kod değişmedi. OOM kaydı yok.
 - Bellek (toplam 12 GB): kullanılan ~4.9 GB, kullanılabilir ~7 GB.
+
+---
+
+## 26. 2026-12-30 — Sunucunun planlanmadan yeniden başlaması ve md eşitlemesi (2. tur)
+
+### Sunucu yeniden başladı (salt okunur gözlem)
+
+- Sunucu **2026-12-30 13:08:52**'de yeniden başladı (`uptime -s`; `last`: boot 13:08:57). Bu oturum `reboot`/`restart` çalıştırmadı; §25'teki kontrol (≈10:50) sırasında sunucu hâlâ 2026-10-18'den beri açıktı.
+- Önceki boot'un günlüğü 13:08:02'de normal cron satırlarıyla bitiyor, **kapanış dizisi yok** → ani sıfırlama gibi. Nedeni buradan belirlenemedi (sağlayıcı bakımı, çökme ya da başka bir müdahale ayırt edilemedi). `unattended-upgrades` kayıtlarının sonunda yalnızca `sqlite3` ve `rsyslog` güncellemesi (06:25) var. Çekirdek: `6.8.0-155-generic`.
+- `fretflow.service` boot'tan ~54 sn sonra (13:09:46) **kendiliğinden kalktı** (`enabled`). Açılış sonrası kontroller: 2 uvicorn işlemi; nginx üzerinden `/health` 200 ve site 200; olmayan kayda `GET /api/tab/<id>` 404 (DB yanıt veriyor); `postgres-ortak` `healthy` ve bağlantı kabul ediyor; bu boot'ta servis günlüğünde `err` seviyesi kayıt yok; `main.py` md5'i değişmedi (`1bc8ae0…`).
+- `/api/health` 404 vermesi beklenen: uygulamada yalnızca `/health` rotası var (diğerleri `/api/upload`, `/api/tab/{id}`, `/api/tab/{id}/vote`).
+- Sonuç: "reboot testi yapılmadı" açık maddesi **kapandı** (planlı değil, gözlemle). Sıfırlamanın nedeni ve 2026-12-26 06:42'deki servis yeniden başlamasıyla ilişkisi **bilinmiyor** (BACKLOG.md'de yeni madde).
+
+### Sunucu md'leri yeniden eşitlendi (onaylı)
+
+- GitHub `main` (`3b9f0a2`, PR #37) ile eşitlendi. Yedek: `/opt/fretflow/md_bak_20261230143151/` (6 dosya). 5 dosya kopyalandı (`ARCHITECT.md` zaten aynıydı); 6/6 md5 eşleşti. Git durumuna ve servise dokunulmadı.
+- Bu bölümü ekleyen PR birleştirildiğinde sunucudaki md'ler yine bir PR geride kalır; yeniden eşitleme ayrı onay gerektirir.
 
 ---
 

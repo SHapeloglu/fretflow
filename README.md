@@ -206,7 +206,8 @@ print(result['omr_data']['notes'])
 
 ### 🟡 Teyit bekleyen / açık
 
-- **Reboot testi** — `enabled` doğrulandı ama sunucu reboot'u ile açılış gözlemlenmedi.
+- **Sunucu sıfırlaması (2026-12-30)** — sunucu planlanmadan yeniden başladı; `fretflow` kendiliğinden
+  kalktı (açılış doğrulandı). Sıfırlamanın nedeni bilinmiyor (BACKLOG.md).
 - **Tekrar oy engeli ve kimlik doğrulama** — henüz yok (şema değişikliği gerekir; BACKLOG.md).
 - **Dış alan adı `fretflow.dehateknikservis.com`** — yayında değil (vhost pasif, sertifika yok); karar sunucu sahibinde.
 

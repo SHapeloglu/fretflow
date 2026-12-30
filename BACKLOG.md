@@ -83,10 +83,13 @@ Aktif iş `TASK.md`'de (OMR kalite kararı: oemer 2/10 vs OpenCV 0/10; eşik ge�
 - **Neden:** `/opt/fretflow/backend/.env.bak_20261109095730` gibi yedekler gizli değer içerir.
 - **Notlar:** Silmeden önce gerekiyorsa güvenli bir yere alınmalı; dosya izinleri kontrol edilmeli. (`main.py.bak_*` ve unit `.bak_*` dosyaları gizli değer içermez; bunlar ayrı bir karar.)
 
-### Reboot testi (açılış doğrulaması)
-- **Kategori:** güvenlik / altyapı doğrulama
-- **Neden:** `fretflow` `enabled`, ama sunucu reboot'u ile açılışın gerçekten kalktığı gözlemlenmedi.
-- **Notlar:** Sahibi onayıyla planlı bir pencerede yapılmalı; reboot sonrası `/health`, `systemctl is-active fretflow` ve `docker ps` kontrol edilmeli.
+### Reboot testi (açılış doğrulaması) — ✅ kapandı (2026-12-30)
+- **Durum:** Sunucu 2026-12-30 13:08'de planlanmadan yeniden başladı; `fretflow` boot'tan ~54 sn sonra kendiliğinden kalktı, `/health` 200, DB yanıt veriyor (SESSION.md §26). Ayrı bir planlı test gerekmiyor.
+
+### Sunucunun ani yeniden başlamasının nedeni (2026-12-30) ve 2026-12-26 servis yeniden başlaması
+- **Kategori:** altyapı / izleme
+- **Neden:** 2026-12-30 13:08:52'deki yeniden başlamadan önceki boot'un günlüğü kapanış dizisi olmadan bitiyor (ani sıfırlama gibi). 2026-12-26 06:42'deki `fretflow` servis yeniden başlamasının nedeni de bilinmiyor; ikisinin ilişkisi bilinmiyor.
+- **Notlar:** Sağlayıcı panelinden/olay bildiriminden bakılması sunucu sahibinin işi. Tekrarlarsa `journalctl --list-boots` ve `last -x reboot` ile zaman çizelgesi çıkarılabilir. `fretflow.service` `Restart=always` ve `enabled` olduğu için servis kendiliğinden kalkıyor; veri kaybı gözlenmedi.
 
 ## Tur 2 — açık bulgular (2026-11-19)
 
