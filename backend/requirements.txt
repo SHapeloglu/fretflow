@@ -1,6 +1,9 @@
-fastapi==0.111.0
+fastapi==0.133.0
+# starlette fastapi'nin geçişli bağımlılığı; fastapi >=0.40 izin verdiği için sürüm kayması olmasın diye sabitlendi.
+# 1.3.1: starlette için bilinen tüm OSV kayıtlarının (14) düzeltildiği en küçük sürüm.
+starlette==1.3.1
 uvicorn[standard]==0.29.0
-python-multipart==0.0.9
+python-multipart==0.0.31
 sqlalchemy==2.0.30
 alembic==1.13.1
 psycopg2-binary==2.9.9

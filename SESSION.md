@@ -458,7 +458,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 ### Açık kalanlar
 
 - Oy tekilleştirme: anonim oyda kimlik yok. Karar bekliyor (tarayıcı token'ı önerilir; `tab_votes`'a kolon + `ALTER` gerekir).
-- Bağımlılık güncellemeleri: `python-multipart`, `starlette`, `pillow` vb. (ayrı PR, önce temiz venv'de test).
+- Bağımlılık güncellemeleri: `python-multipart` ve `starlette` §27'de hazırlandı (dağıtım bekliyor); `pillow` vb. kaldı (ayrı PR, önce temiz venv'de test).
 - systemd: root yerine ayrı kullanıcı ve `MemoryMax` (sunucu değişikliği, ayrı onay).
 - nginx: `limit_req` ve HSTS (sunucu değişikliği, ayrı onay).
 - Dışa yedek kopyası (sunucu sahibi kararı).
@@ -500,6 +500,36 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 - GitHub `main` (`3b9f0a2`, PR #37) ile eşitlendi. Yedek: `/opt/fretflow/md_bak_20261230143151/` (6 dosya). 5 dosya kopyalandı (`ARCHITECT.md` zaten aynıydı); 6/6 md5 eşleşti. Git durumuna ve servise dokunulmadı.
 - Bu bölümü ekleyen PR birleştirildiğinde sunucudaki md'ler yine bir PR geride kalır; yeniden eşitleme ayrı onay gerektirir.
+
+---
+
+## 27. 2026-12-30 — starlette / fastapi / python-multipart güvenlik yükseltmesi (yerelde hazır, sunucuya dağıtılmadı)
+
+### Neden bu sürümler
+
+- OSV sorgusu (yalnızca genel paket adı + sürüm): `starlette 0.37.2` için 14 kayıt (en yüksek düzeltme sürümü **1.3.1**), `python-multipart 0.0.9` için 16 kayıt (en yüksek düzeltme **0.0.31**). `fastapi 0.111.0` için kayıt yok, ama `starlette<0.38` ile sınırlı olduğundan fastapi de yükseltilmek zorunda.
+- starlette 1.3.1'i kabul eden **en küçük** fastapi: **0.133.0** (uv `lowest-direct` çözümü). PyPI'nin en yenisine (fastapi 0.170, starlette 1.11, pydantic 2.14) gidilmedi; en küçük gerekli sıçrama seçildi.
+- `requirements.txt`: `fastapi==0.133.0`, `starlette==1.3.1` (**yeni açık pin**; fastapi 0.133 `starlette>=0.40.0` dediği için sabitlenmezse sürüm kayar), `python-multipart==0.0.31`. `pydantic 2.7.1` ve `uvicorn 0.29.0` değişmedi. Yeni geçişli paketler: `typing-inspection 0.4.5`, `annotated-doc 0.0.7` (sıfırdan çözümlemede `anyio 4.17.0`).
+- Yükseltilmiş sürümlerde OSV: starlette, python-multipart, fastapi, pydantic, uvicorn, anyio için **0 kayıt**.
+
+### Doğrulama (yalnızca yerel; geçici SQLite ve sahte anahtar, sunucu ve üretim venv'i kullanılmadı)
+
+- `pytest`: taban çizgisi **65 geçti, 1 atlandı**; yükseltmeden sonra aynı. Tek yeni uyarı: `starlette.testclient` içinde `httpx` kullanımı kullanımdan kalkıyor, `httpx2` öneriliyor (yalnızca test kodu).
+- Gerçek uvicorn + HTTP **fark testi** (eski ↔ yeni sürüm seti, aynı betik): MusicXML yükleme 200, `GET /api/tab/{id}` 200 ve olmayan kayıt 404, oy 200 / geçersiz değer 422, CORS izinli origin 200 + başlık / yetkisiz origin 400, `/api/tab/*` gövdesi >1 MB 413, `Content-Length` yok 411, yükleme >20 MB 413, dosya alanı yok 422, bozuk multipart boundary 400, sunucu günlüğünde hata 0. **İki sürüm setinde çıktı birebir aynı.**
+- `requirements.txt`, test edilen venv ile örtüşüyor (`Would make no changes`).
+
+### Dağıtım durumu ve plan
+
+- **Sunucuya dağıtılmadı.** Üretim venv'i hâlâ `fastapi 0.111.0`, `starlette 0.37.2`, `python-multipart 0.0.9`.
+- Dağıtım ayrı onay ister: `pip freeze` yedeği (geri dönüş için), `pip install -r requirements.txt`, servis yeniden başlatma, `/health` ve bir yükleme kontrolü, günlük taraması. Eski sürümler yukarıda kayıtlı.
+
+### Geliştirme ortamı notu (yerel makine)
+
+- Yerel makine (WSL) 16:57'de ani yeniden başladı; kapanıştan ~50 sn önce yapılan uv kurulumunun bazı dosyaları sıfır uzunlukta kaldı (venv kopyasında 19 dosya). Daha önce de yeni oluşturulmuş bir git dal ref dosyası aynı şekilde 0 bayt kalmıştı. Test venv'i RECORD boyutlarına karşı doğrulandı, temiz yeniden kurulumla testler tekrarlandı. Kurulumdan sonra `sync` ve RECORD boyut doğrulaması yapmak güvenli. Depo (`git fsck`, `git status`) etkilenmedi.
+
+### Kalan
+
+- `pillow` 10.3.0 (ayrı PR), `python-jose` 3.3.0 (kodda kullanılmıyor), üretim venv'indeki `requirements.txt` dışı paketler (BACKLOG.md).
 
 ---
 
