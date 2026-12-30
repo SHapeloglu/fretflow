@@ -36,8 +36,8 @@
 3. **Güvenlik:** CORS allowlist (PR #7/#10); oylar `user_id=NULL`. Tekrar
    oy engeli ve kimlik doğrulama açık (BACKLOG.md).
 4. **oemer kabul testi — ✅ yapıldı (2/10), karar bekliyor.** Ayrıntı aşağıda.
-5. **Eski Docker `fretflow` container'ı** — `restart=no`, `exited`; silinmedi.
-   AutoSleep kaydı hâlâ bu container'a işaret ediyor. Silme kararı sahibinde (BACKLOG.md).
+5. **Eski Docker `fretflow` container'ı — ✅ kapandı (2026-12-30 doğrulandı).** Konteyner ve imaj
+   sunucuda yok; AutoSleep (`ek_projeler.py`) kaydı da silinmiş (2026-11-25).
 6. **Dış erişim (doğrulandı, 2026-11-09).** Canlı FretFlow alan adı
    `selimkilic.online` (nginx `sites-enabled`, `/api` ve `/health` → 127.0.0.1:8010, 200).
    `fretflow.dehateknikservis.com` yayında değil: `sites-available/fretflow`
@@ -100,8 +100,8 @@ pitch'e eşlenmesine yol açan `TREBLE_MAP` hatası bulundu ve düzeltildi:
 
 ## 🔄 AKTİF — OMR Kalite Kararı (oemer vs OpenCV)
 
-**Durum (2026-11-11):** oemer kurulu ve `/opt/oemer_venv` içinde çalışıyor
-(oemer 0.1.8). Kurulum sorunları çözüldü (SESSION.md §11-14). Ancak kabul
+**Durum (2026-11-11; 2026-12-30 notu: `/opt/oemer_venv` sunucuda artık yok, denenecekse yeniden kurulmalı):**
+oemer kurulu ve `/opt/oemer_venv` içinde çalışıyordu (oemer 0.1.8). Kurulum sorunları çözüldü (SESSION.md §11-14). Ancak kabul
 testinde iki yaklaşım da eşiği geçmedi: oemer 2/10, OpenCV 0/10.
 
 Bağımsız araştırma (SESSION.md §15): `PDF2Muse` gibi projeler "PDF → oemer →

@@ -60,14 +60,17 @@ Aktif iş `TASK.md`'de (OMR kalite kararı: oemer 2/10 vs OpenCV 0/10; eşik ge�
 - **Neden:** Yerel `main` (5432) kümesinin veri dizini yok. Kaybolma zamanı 19 Ekim – 8 Kasım arası olarak düşünülüyor, **kanıtlanamadı**.
 - **Notlar:** Sunucuda inceleme sahibi tarafından yapılmalı (SESSION.md §19).
 
-### Eski Docker `fretflow` container'ının temizlenmesi
-- **Kategori:** teknik borç / altyapı
-- **Neden:** Eski kurulum; AutoSleep yönetiminde. Durum (2026-11-11): `restart=no`, `Exited (0)`; silinmedi. AutoSleep kaydı (`fretflow` → kapsayicilar `["fretflow"]`, port 8010) hâlâ bu container'a işaret ediyor.
-- **Notlar:** AutoSleep bu container'ı başlatmaya çalışırsa systemd servisiyle 8010 portunda çakışma olabilir. Silme veya AutoSleep kaydını güncelleme kararı sunucu sahibinde; çakışma riski giderilmeden kaldırılmamalı.
+### Eski Docker `fretflow` container'ının temizlenmesi — ✅ kapandı (2026-12-30)
+- **Durum:** Sunucuda `fretflow` konteyneri ve imajı yok; AutoSleep kaydı silinmiş (2026-11-25). Çakışma riski kalmadı.
+
+### Sunucudaki kök `app/` ve `smart-tab/` eski kopyaları
+- **Kategori:** teknik borç / güvenlik
+- **Neden:** `/opt/fretflow/app/` ve `/opt/fretflow/smart-tab/` repoda PR #1 ile kaldırıldı ama sunucuda duruyor. Sunucudaki önceki bir denetim notuna göre `smart-tab` yapılandırmasında gömülü bir DB varsayılanı bulunuyor (değer bu dokümanda yok).
+- **Notlar:** Çalışan servis yalnızca `/opt/fretflow/backend` kullanıyor. Silmeden önce yedek ve sahip onayı gerekir; gömülü bilgi varsa ilgili rol parolasının değiştirilmesi değerlendirilmeli.
 
 ### systemd `postgresql.service` (sarmalayıcı)
 - **Kategori:** teknik borç / altyapı
-- **Neden:** `fretflow` unit'inden bağımlılık kaldırıldı (2026-11-09), ama `postgresql.service` hâlâ `active`. Uygulama bu yerel kümeyi kullanmıyor.
+- **Neden:** `fretflow` unit'inden bağımlılık kaldırıldı (2026-11-09), ama `postgresql.service` hâlâ `active` (2026-12-30: `disabled`, yani açılışta başlamaz). Uygulama bu yerel kümeyi kullanmıyor.
 - **Notlar:** Servisi `disable`/`stop` etmek ya da kümeyi tamamen temizlemek sunucu sahibinin kararı. Önce yerel küme/veri dizini kaybının araştırılması (yukarıdaki madde) önerilir.
 
 ### Kullanılmayan requirements paketleri
