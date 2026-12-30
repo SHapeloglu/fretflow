@@ -458,7 +458,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 ### Açık kalanlar
 
 - Oy tekilleştirme: anonim oyda kimlik yok. Karar bekliyor (tarayıcı token'ı önerilir; `tab_votes`'a kolon + `ALTER` gerekir).
-- Bağımlılık güncellemeleri: `python-multipart`, `starlette` ve `fastapi` §27'de üretime dağıtıldı; `pillow` vb. kaldı (ayrı PR, önce temiz venv'de test).
+- Bağımlılık güncellemeleri: `python-multipart`, `starlette` ve `fastapi` §27'de üretime dağıtıldı; `pillow` §28'de hazırlandı (dağıtım bekliyor); diğerleri kaldı.
 - systemd: root yerine ayrı kullanıcı ve `MemoryMax` (sunucu değişikliği, ayrı onay).
 - nginx: `limit_req` ve HSTS (sunucu değişikliği, ayrı onay).
 - Dışa yedek kopyası (sunucu sahibi kararı).
@@ -534,7 +534,27 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 ### Kalan
 
-- `pillow` 10.3.0 (ayrı PR), `python-jose` 3.3.0 (kodda kullanılmıyor), üretim venv'indeki `requirements.txt` dışı paketler (BACKLOG.md).
+- `pillow` 10.3.0 → §28'de ele alındı. `python-jose` 3.3.0 (kodda kullanılmıyor), üretim venv'indeki `requirements.txt` dışı paketler (BACKLOG.md).
+
+---
+
+## 28. 2026-12-30 — pillow 13.0.0 güvenlik yükseltmesi (yerelde hazır, sunucuya dağıtılmadı)
+
+### Neden bu sürüm
+
+- OSV (yalnızca genel paket adı + sürüm): `pillow 10.3.0` için **86 kayıt**; 85'i `13.0.0`'da (veya daha önce) düzeltilmiş. Kalan **1 kayıt** (`ImageMath` tamsayı bölme/mod, `CVE-2026-137940`) için henüz düzeltilmiş sürüm yok; kod `ImageMath` kullanmıyor.
+- `13.0.0` PyPI'deki en yeni ve tek 13.x sürümü (`requires_python >=3.11`; üretim Python 3.12.3). En küçük kapsayıcı sürüm de bu, ara sürüm seçeneği yok.
+- Koddaki kullanım dar: yalnızca `omr_service._check_input_size` içinde `Image.open(...).size` (başlıktan piksel sayısı). Görüntü çözme OpenCV'de. Dolaylı kullanıcılar: `pytesseract 0.3.13` (`Pillow>=8`), `matplotlib` (`>=9`; üretimde 3.11.0).
+
+### Doğrulama (yerel; izole venv kopyası, geçici SQLite, sahte anahtar; sunucuya dokunulmadı)
+
+- `pytest`: **65 geçti, 1 atlandı**, uyarı farkı yok (taban çizgisiyle aynı).
+- Gerçek uvicorn **görüntü fark testi** (eski 10.3.0 ↔ 13.0.0): geçerli PNG/JPEG/WebP 200, GIF içeriği `.png` uzantılı 200 (fallback), bozuk ve kesik görüntü 200 (fallback), 30–100 MP görüntüler 413. Sonuçlar **birebir aynı**. MusicXML/oy/CORS/sınır seti de birebir aynı.
+- Ek bulgu (yükseltmeyle ilgisiz, **mevcut hata**): başlığı 178 MP'ı aşan görüntü (ör. 20000×20000, dosya ~70 bayt) `Image.open` içinde `DecompressionBombError` fırlatıyor; `_check_input_size` yalnızca `UnidentifiedImageError` ve `OSError` yakaladığı için istek **500** dönüyor ve günlüğe `Traceback` düşüyor. 10.3.0 ve 13.0.0'da aynı. Ayrı PR'da düzeltilecek.
+
+### Dağıtım durumu
+
+- **Sunucuya dağıtılmadı.** Üretim venv'i `pillow 10.3.0`. Sunucudaki `omr_service.py` ve `main.py` repodaki `main` ile md5 düzeyinde aynı (`29e98465…` / `1bc8ae09…`).
 
 ---
 

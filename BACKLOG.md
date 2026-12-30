@@ -36,7 +36,8 @@ Aktif iş `TASK.md`'de (OMR kalite kararı: oemer 2/10 vs OpenCV 0/10; eşik ge�
 ### Bağımlılık güncellemeleri (güvenlik) — kısmen kapandı (2026-12-30)
 - **Kategori:** güvenlik / teknik borç
 - **Durum:** `starlette` 0.37.2 → **1.3.1**, `fastapi` 0.111.0 → **0.133.0** ve `python-multipart` 0.0.9 → **0.0.31** yükseltildi (PR #39) ve **üretime dağıtıldı, doğrulandı** (2026-12-30 15:15; SESSION.md §27). Geri dönüş yedeği sunucuda: `/opt/fretflow/pip_freeze_oncesi_20261230151506.txt`.
-- **Kalan:** `pillow` 10.3.0 (büyük sıçrama, ayrı PR); `python-jose` 3.3.0 (kodda kullanılmıyor, kaldırma kararı); üretim venv'inde `requirements.txt` dışı paketler (`requests`, `urllib3`, `cryptography`, `jinja2`, `aiohttp`, `orjson`, `setuptools` vb.).
+- **Pillow (2026-12-30):** 10.3.0 → **13.0.0** `requirements.txt`'te yükseltildi ve yerelde doğrulandı (SESSION.md §28); **sunucuya dağıtım bekliyor**. OSV'de 86 kayıttan 85'i 13.0.0'da kapanıyor; kalan 1 (`ImageMath`, `CVE-2026-137940`) için henüz düzeltme yok, kod `ImageMath` kullanmıyor.
+- **Kalan:** `python-jose` 3.3.0 (kodda kullanılmıyor, kaldırma kararı); üretim venv'inde `requirements.txt` dışı paketler (`requests`, `urllib3`, `cryptography`, `jinja2`, `aiohttp`, `orjson`, `setuptools` vb.).
 - **Notlar:** Temiz bir venv'de tek tek yükseltip testleri koşmak; production venv'e dokunmadan önce sunucu sahibine danışılmalı.
 
 ### Sunucu sertleştirme
