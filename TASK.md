@@ -1,6 +1,6 @@
 # TASK.md — Şu Anki Görev
 
-## 🟢 SON DURUM (2026-12-17)
+## 🟢 SON DURUM (2026-12-30)
 
 - Aralık 2026 çalışmaları `main`'de ve (backend/frontend) sunucuya dağıtıldı: PR #28–#34
   (TAB satır sarma ve parmak tahmini, 2 ölçü/satır, açık tema, OMR önbellek sürümü,
@@ -11,8 +11,9 @@
   kararı, systemd kullanıcı/bellek sınırı, nginx hız sınırı ve HSTS). Her biri ayrı PR/onay.
 - PDF/görüntü ritmi ve OMR ölçüm vakaları için ground truth hâlâ bekleniyor.
 - Sahip kararı bekleyenler: oy tekilleştirme yöntemi (tarayıcı token'ı mı, IP+UA özeti mi),
-  reboot testi, `fretflow.dehateknikservis.com` vhost/sertifika kararı, eski Docker `fretflow`
-  container ve AutoSleep kaydı, `postgresql.service` wrapper, dışa yedek kopyası.
+  `fretflow.dehateknikservis.com` vhost/sertifika kararı, `postgresql.service` wrapper,
+  dışa yedek kopyası, 2026-12-30 sunucu sıfırlamasının nedeni (sağlayıcı kaydı).
+  (Reboot testi gözlemlendi; eski Docker `fretflow` container ve AutoSleep kaydı yok — SESSION.md §25–§26.)
 
 ---
 
@@ -31,8 +32,9 @@
      (users 0, sheet_uploads 4, tab_versions 4, tab_votes 0; son kayıt
      2026-07-14). Kayıp kullanıcı/oy verisi olmadığı sahibi tarafından teyit edilmeli.
 2. **`fretflow.service` — ✅ enabled ve active (2026-11-11 doğrulandı).**
-   `Restart=always`. **Teyit bekleyen:** reboot testi yapılmadı; açılışın
-   gerçekten kalktığı yalnızca sunucuda reboot ile gözlemlenebilir (sahibi onayıyla).
+   `Restart=always`. **Reboot sonrası açılış gözlemlendi:** sunucu 2026-12-30 13:08'de
+   planlanmadan yeniden başladı, servis ~54 sn sonra kendiliğinden kalktı (SESSION.md §26).
+   Sıfırlamanın nedeni bilinmiyor (BACKLOG.md).
 3. **Güvenlik:** CORS allowlist (PR #7/#10); oylar `user_id=NULL`. Tekrar
    oy engeli ve kimlik doğrulama açık (BACKLOG.md).
 4. **oemer kabul testi — ✅ yapıldı (2/10), karar bekliyor.** Ayrıntı aşağıda.
