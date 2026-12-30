@@ -458,7 +458,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 ### Açık kalanlar
 
 - Oy tekilleştirme: anonim oyda kimlik yok. Karar bekliyor (tarayıcı token'ı önerilir; `tab_votes`'a kolon + `ALTER` gerekir).
-- Bağımlılık güncellemeleri: `python-multipart`, `starlette` ve `fastapi` §27'de üretime dağıtıldı; `pillow` §28'de hazırlandı (dağıtım bekliyor); diğerleri kaldı.
+- Bağımlılık güncellemeleri: `python-multipart`, `starlette` ve `fastapi` §27'de üretime dağıtıldı; `pillow` §28'de üretime dağıtıldı; diğerleri kaldı.
 - systemd: root yerine ayrı kullanıcı ve `MemoryMax` (sunucu değişikliği, ayrı onay).
 - nginx: `limit_req` ve HSTS (sunucu değişikliği, ayrı onay).
 - Dışa yedek kopyası (sunucu sahibi kararı).
@@ -538,7 +538,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 ---
 
-## 28. 2026-12-30 — pillow 13.0.0 güvenlik yükseltmesi (yerelde hazır, sunucuya dağıtılmadı)
+## 28. 2026-12-30 — pillow 13.0.0 yükseltmesi ve görüntü başlığı DecompressionBombError düzeltmesi (PR #41, #42; sunucuya dağıtıldı)
 
 ### Neden bu sürüm
 
@@ -550,11 +550,17 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 - `pytest`: **65 geçti, 1 atlandı**, uyarı farkı yok (taban çizgisiyle aynı).
 - Gerçek uvicorn **görüntü fark testi** (eski 10.3.0 ↔ 13.0.0): geçerli PNG/JPEG/WebP 200, GIF içeriği `.png` uzantılı 200 (fallback), bozuk ve kesik görüntü 200 (fallback), 30–100 MP görüntüler 413. Sonuçlar **birebir aynı**. MusicXML/oy/CORS/sınır seti de birebir aynı.
-- Ek bulgu (yükseltmeyle ilgisiz, **mevcut hata**): başlığı 178 MP'ı aşan görüntü (ör. 20000×20000, dosya ~70 bayt) `Image.open` içinde `DecompressionBombError` fırlatıyor; `_check_input_size` yalnızca `UnidentifiedImageError` ve `OSError` yakaladığı için istek **500** dönüyor ve günlüğe `Traceback` düşüyor. 10.3.0 ve 13.0.0'da aynı. Ayrı PR'da düzeltilecek.
+- Ek bulgu (yükseltmeyle ilgisiz, **mevcut hata**): başlığı 178 MP'ı aşan görüntü (ör. 20000×20000, dosya ~70 bayt) `Image.open` içinde `DecompressionBombError` fırlatıyor; `_check_input_size` yalnızca `UnidentifiedImageError` ve `OSError` yakaladığı için istek **500** dönüyor ve günlüğe `Traceback` düşüyor. 10.3.0 ve 13.0.0'da aynı. **PR #42 ile düzeltildi:** `except Image.DecompressionBombError` → `InputRejected` → **413** (4 satır; test önce kırmızı, sonra yeşil). `omr_service.py` 1070 → 1074 satır; ARCHITECT.md satır numaraları buna göre güncellendi.
+- Birleşik `main` (pillow 13.0.0 + fastapi 0.133.0 + starlette 1.3.1 + python-multipart 0.0.31 + düzeltme) yerelde: `pytest` **67 geçti, 1 atlandı**. Görüntü fark testinde eski sürüme göre tek fark iki bomba durumunun (400 MP ve 10⁵×10⁵) **500 → 413** olması ve günlükte `Traceback` sayısının 6 → 0 inmesi; MusicXML/oy/CORS/sınır seti birebir aynı.
 
-### Dağıtım durumu
+### Sunucuya dağıtım (onaylı, 2026-12-30 15:35)
 
-- **Sunucuya dağıtılmadı.** Üretim venv'i `pillow 10.3.0`. Sunucudaki `omr_service.py` ve `main.py` repodaki `main` ile md5 düzeyinde aynı (`29e98465…` / `1bc8ae09…`).
+- **Ön kontrol:** servis `active`, `/health` 200; sunucudaki `omr_service.py` (`29e98465…`) ve `main.py` (`1bc8ae09…`) repodaki önceki `main` ile aynıydı. `pip install --dry-run` yalnızca `pillow-13.0.0` kurulacağını gösterdi.
+- **Üretim venv'ine dokunmadan sunucuda ön deneme:** yeni `pillow` geçici dizine (`--target --no-deps`), yeni kod ise `.env` içermeyen geçici bir `app/` kopyasına konup sunucunun gerçek paketleriyle ayrı portta, geçici SQLite ile iki fark testi koşuldu (ortam değişkeninin `.env`'i ezdiği önceden doğrulandı). MusicXML ve görüntü setleri yerel birleşik sonuçla **birebir aynı**.
+- **Dağıtım:** yedek → `omr_service.py` ve `requirements.txt` kopyası (md5 doğrulamalı, `py_compile` OK) → `pip install -r requirements.txt` (yalnızca `Pillow` 10.3.0 → **13.0.0**) → `systemctl restart fretflow` (15:35:59). Yedekler: `/opt/fretflow/backend/app/services/omr_service.py.bak_20261230153552`, `/opt/fretflow/backend/requirements.txt.bak_20261230153552`, `/opt/fretflow/pip_freeze_oncesi_20261230153552.txt` (106 satır).
+- **Doğrulama:** `pip check` temiz; `/health` ~4 sn sonra 200; `NRestarts=0`; ana süreç + işçiler çalışıyor; `omr_service.py` md5 `233c0242…`, `main.py` değişmedi; nginx üzerinden site ve `/health` 200; journal'da `err`, `warning` ve `Traceback` yok. Üretimde DB'ye yazmayan görüntü istekleri: 400 MP, 10⁵×10⁵, 100 MP, 36 MP PNG ve 30 MP JPEG **413**; bozuk, kesik ve GIF içeriği `.png` (fallback, kalıcı kaydedilmez) 200; olmayan kayıt 404, dosya alanı yok 422, bozuk multipart 400; `GET /api/tab/1..5` 200.
+- **Bilinçli olarak yapılmadı:** üretimde geçerli görüntü yüklemesi (kayıt yazar); yerine yukarıdaki ayrı süreç denemesi yapıldı.
+- **Geri dönüş (gerekirse):** `cp omr_service.py.bak_20261230153552 omr_service.py`, `/opt/fretflow/venv/bin/pip install -r /opt/fretflow/pip_freeze_oncesi_20261230153552.txt`, ardından `systemctl restart fretflow`.
 
 ---
 
