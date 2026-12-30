@@ -469,6 +469,23 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 ---
 
+## 25. 2026-12-30 — Sunucu md eşitlemesi ve sunucu durumu doğrulaması
+
+### Sunucudaki md dosyaları eşitlendi (onaylı)
+
+- `/opt/fretflow/` altındaki md seti GitHub `main` (`a1d1e7c`) ile farklıydı: küçük harfli `session.md`, `architect.md`, `backlog.md`, `task.md` ve değişmiş `README.md`/`CLAUDE.md`; büyük harfli dört dosya silinmişti. Bu klasör ayrı bir git çalışma kopyası (HEAD 2026-10-06, çalışma ağacı kirli).
+- Yedek: `/opt/fretflow/md_bak_20261230105031/` (eski dosyalar; küçük harfli dört dosya `_tasindi_<ad>` olarak taşındı, silinmedi). GitHub'daki 6 md kopyalandı, md5 eşleşti. Git durumuna dokunulmadı; servis etkilenmedi (`/health` 200).
+
+### Sunucu durumu (salt okunur, 2026-12-30)
+
+- `/opt/oemer_venv` **yok**. Docker `fretflow` konteyneri ve imajı **yok**. AutoSleep (`ek_projeler.py`) kaydında `fretflow` yok (2026-11-25'te silinmiş).
+- Kök `/opt/fretflow/app/` ve `/opt/fretflow/smart-tab/` eski kopyaları **duruyor** (repoda yok; BACKLOG'a eklendi).
+- `postgresql.service`: `active` ama `disabled`. Reboot testi hâlâ yapılmadı (sunucu 2026-10-18'den beri açık).
+- `fretflow.service`: `ActiveEnterTimestamp` 2026-12-26 06:42 (bu oturum o tarihte yeniden başlatma yapmadı). `NRestarts=0`, `Result=success`; journal bu aralık için kayıt göstermedi, neden belirlenemedi. `main.py` md5'i PR #34 sürümüyle aynı (`1bc8ae0…`), kod değişmedi. OOM kaydı yok.
+- Bellek (toplam 12 GB): kullanılan ~4.9 GB, kullanılabilir ~7 GB.
+
+---
+
 ## Debug Log / Dosya Envanteri (sunucuda)
 
 - `/tmp/omr_debug_log.txt` … `/tmp/omr_debug_log7.txt` — kronolojik debug

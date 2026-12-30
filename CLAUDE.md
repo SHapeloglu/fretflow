@@ -17,7 +17,7 @@ sistem notaları tespit edip gitar üzerinde çalınabilir pozisyonlara
 |---|---|
 | Sunucu | `95.111.242.96` (SSH: `root@95.111.242.96`) |
 | **Production venv** | `/opt/fretflow/venv` — `~/.bashrc`'de otomatik aktif oluyor (`source /opt/fretflow/venv/bin/activate`) |
-| **oemer venv (izole, deneysel)** | `/opt/oemer_venv` — manuel aktive edilmeli: `source /opt/oemer_venv/bin/activate` |
+| **oemer venv (izole, deneysel)** | `/opt/oemer_venv` — **2026-12-30 itibarıyla sunucuda yok** (kaldırılmış). Yeniden denenecekse yeniden kurulmalı; kurulursa `source /opt/oemer_venv/bin/activate` ile manuel aktive edilir |
 | Proje dizini | `/opt/fretflow/backend` (repoda da `backend/` altında; kök `app/` ve `smart-tab/` kaldırıldı) |
 | Ana kod dosyası | `/opt/fretflow/backend/app/services/omr_service.py` |
 | Debug scripti | `/opt/fretflow/backend/debug_omr.py` |
@@ -26,7 +26,7 @@ sistem notaları tespit edip gitar üzerinde çalınabilir pozisyonlara
 | Veritabanı (production) | Docker `postgres-ortak` — `127.0.0.1:5434`, veritabanı `fretflow_db`, rol `uygulama`. Bağlantı `/opt/fretflow/backend/.env` içindeki `DATABASE_URL` ile tanımlı (gerçek değer bu dosyada/dokümanda yok) |
 | Docker dönemi bağlantısı | `/opt/fretflow/.env` — Docker dönemine ait; güncel bağlantı için `backend/.env`'e bakın |
 | Kullanılmayan yerel DB | Yerel PostgreSQL 16 `main` (5432) — veri dizini yok, kullanılmıyor |
-| Eski Docker container | `fretflow` — `restart=no`, `exited`; silinmedi. AutoSleep kaydı hâlâ bu container'a işaret ediyor (bkz. BACKLOG.md) |
+| Eski Docker container | `fretflow` konteyneri ve imajı **2026-12-30 itibarıyla yok**; AutoSleep (`ek_projeler.py`) kaydı da silinmiş (2026-11-25). Sunucuda kök `/opt/fretflow/app/` ve `/opt/fretflow/smart-tab/` eski kopyaları hâlâ duruyor (repoda yok; bkz. BACKLOG.md) |
 | systemd unit | `fretflow.service`: `enabled`, `Restart=always`; `After`/`Wants=docker.service` (`postgresql.service` bağımlılığı 2026-11-09'da kaldırıldı). Yedek: `/etc/systemd/system/fretflow.service.bak_20261109212332` |
 | SSH erişimi | `ssh -i ~/.ssh/contabo_95_111_242_96_ed25519 -o IdentitiesOnly=yes root@95.111.242.96` (varsayılan anahtar çalışmaz; `IdentitiesOnly` gerekli) |
 | SECRET_KEY | Zorunlu (varsayılan yok). Değeri yalnızca sunucudaki `.env` içinde; repoda ve dokümanda yok |
@@ -107,8 +107,9 @@ hataya bir kez düşüldü (bkz. SESSION.md §16).
 - pytest — yalnızca geliştirme (`backend/requirements-dev.txt`, `cd backend && pytest`); production'a kurulmaz
 - python-jose + passlib[bcrypt] — requirements'ta; kimlik doğrulama henüz kodda yok
 - **Değerlendirilen alternatif:** `oemer` (deep-learning tabanlı OMR aracı,
-  MusicXML üretir) — izole venv'de (`/opt/oemer_venv`) çalışıyor; tek sayfa
-  kabul testinde 2/10, OpenCV 0/10. Üretim kararı bekliyor (bkz. TASK.md)
+  MusicXML üretir) — izole venv'de (`/opt/oemer_venv`) denendi (venv şu an
+  sunucuda yok); tek sayfa kabul testinde 2/10, OpenCV 0/10. Üretim kararı
+  bekliyor (bkz. TASK.md)
 
 ## Kod İçi Dil Kuralı
 

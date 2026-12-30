@@ -224,9 +224,10 @@ print(result['omr_data']['notes'])
   desteklemek değerlendiriliyor ve bağımsız açık kaynak projelerle
   (`PDF2Muse`, `homr`, karşılaştırmalı OMR benchmark'ları) bu yaklaşımın
   makul olduğu teyit edildi.
-- **`oemer` kurulumu** — izole venv'de (`/opt/oemer_venv`) çalışıyor (oemer
-  0.1.8, bağımlılık çakışmaları çözüldü, SESSION.md §11-14). Kabul testi
-  (tek sayfa, 10 nota): oemer **2/10**. Entegrasyon kararı bekliyor (TASK.md).
+- **`oemer` kurulumu** — izole venv'de (`/opt/oemer_venv`) denendi (oemer
+  0.1.8, bağımlılık çakışmaları çözüldü, SESSION.md §11-14); venv 2026-12-30
+  itibarıyla sunucuda yok. Kabul testi (tek sayfa, 10 nota): oemer **2/10**.
+  Entegrasyon kararı bekliyor (TASK.md).
 
 ### Kabul Kriteri (pitch doğruluğu için)
 
