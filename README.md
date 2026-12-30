@@ -104,7 +104,7 @@ planlanıyor.
 ## Teknoloji Yığını
 
 - **Python 3.12**, FastAPI `0.133.0` + Starlette `1.3.1` (`requirements.txt`; üretime 2026-12-30'da dağıtıldı — bkz. SESSION.md §27). Production'da `uvicorn`, 2 worker ile çalışıyor
-- **Pillow** (`13.0.0`; sunucuya dağıtım bekliyor, üretim şu an `10.3.0` — bkz. SESSION.md §28) — görüntü boyutu kontrolü (OMR girdi sınırları)
+- **Pillow** (`13.0.0`; üretime 2026-12-30'da dağıtıldı — bkz. SESSION.md §28) — görüntü boyutu kontrolü (OMR girdi sınırları)
 - **OpenCV** (`opencv-python-headless==4.9.0.80`) — görüntü işleme, staff/nota tespiti
 - **NumPy** (`1.26.4`)
 - **PyMuPDF** (`fitz`, `1.28.0`) — PDF → görüntü render
