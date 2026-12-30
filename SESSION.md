@@ -458,7 +458,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 ### Açık kalanlar
 
 - Oy tekilleştirme: anonim oyda kimlik yok. Karar bekliyor (tarayıcı token'ı önerilir; `tab_votes`'a kolon + `ALTER` gerekir).
-- Bağımlılık güncellemeleri: `python-multipart` ve `starlette` §27'de hazırlandı (dağıtım bekliyor); `pillow` vb. kaldı (ayrı PR, önce temiz venv'de test).
+- Bağımlılık güncellemeleri: `python-multipart`, `starlette` ve `fastapi` §27'de üretime dağıtıldı; `pillow` vb. kaldı (ayrı PR, önce temiz venv'de test).
 - systemd: root yerine ayrı kullanıcı ve `MemoryMax` (sunucu değişikliği, ayrı onay).
 - nginx: `limit_req` ve HSTS (sunucu değişikliği, ayrı onay).
 - Dışa yedek kopyası (sunucu sahibi kararı).
@@ -503,7 +503,7 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 
 ---
 
-## 27. 2026-12-30 — starlette / fastapi / python-multipart güvenlik yükseltmesi (yerelde hazır, sunucuya dağıtılmadı)
+## 27. 2026-12-30 — starlette / fastapi / python-multipart güvenlik yükseltmesi (PR #39, sunucuya dağıtıldı)
 
 ### Neden bu sürümler
 
@@ -518,10 +518,15 @@ spoof — 2026-11-25'te kapatıldı, bkz. §23).
 - Gerçek uvicorn + HTTP **fark testi** (eski ↔ yeni sürüm seti, aynı betik): MusicXML yükleme 200, `GET /api/tab/{id}` 200 ve olmayan kayıt 404, oy 200 / geçersiz değer 422, CORS izinli origin 200 + başlık / yetkisiz origin 400, `/api/tab/*` gövdesi >1 MB 413, `Content-Length` yok 411, yükleme >20 MB 413, dosya alanı yok 422, bozuk multipart boundary 400, sunucu günlüğünde hata 0. **İki sürüm setinde çıktı birebir aynı.**
 - `requirements.txt`, test edilen venv ile örtüşüyor (`Would make no changes`).
 
-### Dağıtım durumu ve plan
+### Sunucuya dağıtım (onaylı, 2026-12-30 15:15)
 
-- **Sunucuya dağıtılmadı.** Üretim venv'i hâlâ `fastapi 0.111.0`, `starlette 0.37.2`, `python-multipart 0.0.9`.
-- Dağıtım ayrı onay ister: `pip freeze` yedeği (geri dönüş için), `pip install -r requirements.txt`, servis yeniden başlatma, `/health` ve bir yükleme kontrolü, günlük taraması. Eski sürümler yukarıda kayıtlı.
+- **Önce salt okunur kontrol:** servis `active`, `/health` 200, `pip check` temiz; sunucudaki `requirements.txt` repodakinden yalnızca bir yorum satırı farklıydı. `pip install --dry-run` yalnızca 4 paketi değiştireceğini gösterdi.
+- **Üretim venv'ine dokunmadan sunucuda ön deneme:** yeni sürümler `pip install --target --no-deps` ile geçici dizine kuruldu; üretim venv'inin gerçek paketleriyle (`anyio 4.14.1`, `annotated-doc 0.0.4`, `pydantic 2.7.1`; yerel testte 4.16.0 / 0.0.7 idi) ayrı portta, geçici SQLite ile gerçek uygulama çalıştırıldı. Fark testi çıktısı yerel "yeni" sonucuyla **birebir aynı**. Ortam değişkeninin `.env`'i ezdiği (DB şeması `sqlite`) önceden doğrulandı; üretim DB'sine dokunulmadı.
+- **Dağıtım:** yedek → `pip install -r requirements.txt` (yalnızca üretim venv'i) → `systemctl restart fretflow` (15:15:14). Yedekler: `/opt/fretflow/backend/requirements.txt.bak_20261230151506` ve `/opt/fretflow/pip_freeze_oncesi_20261230151506.txt` (105 satır). Sonuç: `fastapi 0.133.0`, `starlette 1.3.1`, `python-multipart 0.0.31`, `typing-inspection 0.4.5`; `pip check` temiz.
+- **Doğrulama:** `/health` ~6 sn sonra 200; `NRestarts=0`, 2 uvicorn işlemi; journal'da `err` ve `warning` kaydı yok; `main.py` md5'i değişmedi (`1bc8ae0…`). nginx üzerinden site ve `/health` 200. Üretim DB'sine yazmayan çağrılar: olmayan kayıt 404, dosya alanı yok 422, bozuk multipart 400, `/api/tab/*` gövdesi >1 MB 413, `Content-Length` yok 411, CORS izinli origin 200 / yetkisiz origin 400. Mevcut kayıtlar `GET /api/tab/1..12`: 9'u 200 (6, 11, 12 yok → 404); yani yeni kütüphanelerle DB okuma ve serileştirme çalışıyor.
+- **Bilinçli olarak yapılmadı:** üretimde gerçek yükleme ve oy gönderilmedi (üretim DB'sine kayıt yazardı); yerine yukarıdaki ayrı süreç denemesi yapıldı.
+- **Geri dönüş (gerekirse):** `/opt/fretflow/venv/bin/pip install -r /opt/fretflow/pip_freeze_oncesi_20261230151506.txt` ardından `systemctl restart fretflow`. Eski sürümler: `fastapi 0.111.0`, `starlette 0.37.2`, `python-multipart 0.0.9` (`typing-inspection` geride kalır, zararsız).
+- **Sunucu md'leri** GitHub `main` (`1fcb0a6`) ile eşitlendi (yedek `/opt/fretflow/md_bak_20261230151548/`, 6/6 md5 eşleşti). Bu PR birleşince bir PR geride kalır; yeniden eşitleme ayrı onay ister.
 
 ### Geliştirme ortamı notu (yerel makine)
 
