@@ -11,7 +11,8 @@
   kararı, systemd kullanıcı/bellek sınırı, nginx hız sınırı ve HSTS). Her biri ayrı PR/onay.
 - Bağımlılık güvenlik yükseltmesi (starlette 1.3.1, fastapi 0.133.0, python-multipart 0.0.31)
   PR #39 ile `main`'de ve **2026-12-30'da üretime dağıtıldı, doğrulandı** (SESSION.md §27).
-  `pillow` ayrı PR.
+  `pillow` 13.0.0 ayrı PR'da `requirements.txt`'te hazır, yerelde doğrulandı; sunucuya dağıtım
+  bekliyor (SESSION.md §28).
 - PDF/görüntü ritmi ve OMR ölçüm vakaları için ground truth hâlâ bekleniyor.
 - Sahip kararı bekleyenler: oy tekilleştirme yöntemi (tarayıcı token'ı mı, IP+UA özeti mi),
   `fretflow.dehateknikservis.com` vhost/sertifika kararı, `postgresql.service` wrapper,
