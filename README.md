@@ -103,7 +103,7 @@ planlanıyor.
 
 ## Teknoloji Yığını
 
-- **Python 3.12**, FastAPI `0.133.0` + Starlette `1.3.1` (`requirements.txt`; sunucuya dağıtım bekliyor, üretim şu an `0.111.0` — bkz. SESSION.md §27). Production'da `uvicorn`, 2 worker ile çalışıyor
+- **Python 3.12**, FastAPI `0.133.0` + Starlette `1.3.1` (`requirements.txt`; üretime 2026-12-30'da dağıtıldı — bkz. SESSION.md §27). Production'da `uvicorn`, 2 worker ile çalışıyor
 - **Pillow** (`10.3.0`) — görüntü boyutu kontrolü (OMR girdi sınırları)
 - **OpenCV** (`opencv-python-headless==4.9.0.80`) — görüntü işleme, staff/nota tespiti
 - **NumPy** (`1.26.4`)

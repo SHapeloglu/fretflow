@@ -33,9 +33,9 @@ Aktif iş `TASK.md`'de (OMR kalite kararı: oemer 2/10 vs OpenCV 0/10; eşik ge�
 - **Notlar:** `tab_votes`'a bir oy kimliği kolonu (ör. IP+UA özeti) eklemek şema değişikliği gerektirir (`create_all` kolon eklemez; ALTER gerekir). Giriş sistemi için önce tasarım kararı (oturum/token).
 - **Durum (2026-12-17):** Oy skoru toplama düzeltildi (PR #34, veritabanında toplama). Tekilleştirme yöntemi (tarayıcı token'ı mı, IP+UA özeti mi) sahibinin kararını bekliyor; token önerilir.
 
-### Bağımlılık güncellemeleri (güvenlik) — kısmen hazır (2026-12-30)
+### Bağımlılık güncellemeleri (güvenlik) — kısmen kapandı (2026-12-30)
 - **Kategori:** güvenlik / teknik borç
-- **Durum:** `starlette` 0.37.2 → **1.3.1**, `fastapi` 0.111.0 → **0.133.0** ve `python-multipart` 0.0.9 → **0.0.31** `requirements.txt`'te yükseltildi; yerelde doğrulandı (SESSION.md §27). **Sunucuya dağıtılmadı**: üretim venv'i hâlâ eski sürümlerde, dağıtım ayrı onay gerektirir.
+- **Durum:** `starlette` 0.37.2 → **1.3.1**, `fastapi` 0.111.0 → **0.133.0** ve `python-multipart` 0.0.9 → **0.0.31** yükseltildi (PR #39) ve **üretime dağıtıldı, doğrulandı** (2026-12-30 15:15; SESSION.md §27). Geri dönüş yedeği sunucuda: `/opt/fretflow/pip_freeze_oncesi_20261230151506.txt`.
 - **Kalan:** `pillow` 10.3.0 (büyük sıçrama, ayrı PR); `python-jose` 3.3.0 (kodda kullanılmıyor, kaldırma kararı); üretim venv'inde `requirements.txt` dışı paketler (`requests`, `urllib3`, `cryptography`, `jinja2`, `aiohttp`, `orjson`, `setuptools` vb.).
 - **Notlar:** Temiz bir venv'de tek tek yükseltip testleri koşmak; production venv'e dokunmadan önce sunucu sahibine danışılmalı.
 
