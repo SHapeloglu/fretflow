@@ -49,6 +49,26 @@ def test_image_pixel_bomb_rejected_by_api(client, monkeypatch):
     assert r.status_code == 413
 
 
+def _png_header_only(w, h):
+    """Yalnızca başlığı geçerli PNG: boyut w x h ilan eder, piksel verisi yoktur (dosya ~70 bayt)."""
+    import struct
+    import zlib
+
+    def chunk(t, b):
+        return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(b"\x00" * 16)) + chunk(b"IEND", b""))
+
+
+@pytest.mark.parametrize("w,h", [(20000, 20000), (100000, 100000)])
+def test_decompression_bomb_header_rejected_with_413(client, w, h):
+    """Pillow'un kendi üst sınırını (2 x MAX_IMAGE_PIXELS) aşan başlık 500 değil 413 döndürmeli."""
+    r = client.post("/api/upload", files={"file": ("bomb.png", _png_header_only(w, h), "image/png")})
+    assert r.status_code == 413
+
+
 def test_small_image_still_accepted(client):
     r = client.post("/api/upload", files={"file": ("small.png", _png(40, 40), "image/png")})
     assert r.status_code == 200

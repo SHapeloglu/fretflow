@@ -127,6 +127,10 @@ class OMRService:
                 w, h = Image.open(io.BytesIO(file_bytes)).size  # yalnızca başlık okunur, piksel decode edilmez
             except (UnidentifiedImageError, OSError):
                 return  # bozuk görüntü; mevcut akış fallback döndürür
+            except Image.DecompressionBombError:
+                # Pillow'un kendi üst sınırını (2 x MAX_IMAGE_PIXELS) aşan başlık Image.open içinde
+                # fırlar ve OSError değildir; yakalanmazsa istek 500 döner.
+                raise InputRejected('Görüntü çok büyük (boyut sınırı aşıldı)')
             if w * h > MAX_IMAGE_PIXELS:
                 raise InputRejected(f'Görüntü çok büyük ({w}x{h} piksel)')
         elif ext == '.mxl' or file_bytes[:2] == b'PK':

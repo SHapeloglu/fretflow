@@ -2,7 +2,7 @@
 
 > Bu dosya `omr_service.py`'nin yapısını anlatır. Kod değiştikçe güncellenmeli.
 
-## Repo ve Kod Durumu (2026-12-17)
+## Repo ve Kod Durumu (2026-12-30)
 
 - Üretim kodu `backend/` altındadır (`backend/app/...`). Kök `app/` ve
   `smart-tab/` kaldırıldı (PR #1).
@@ -33,7 +33,7 @@
   `postgres-ortak` (127.0.0.1:5434) içindeki `fretflow_db` veritabanına,
   `uygulama` rolüyle bağlanır. Yerel PostgreSQL 5432 kullanılmıyor. Ayrıntı: SESSION.md §19.
 - Servis katmanında `OMRService`, `GuitarMappingService`, `TrustScoreService`
-  ve `PDFOMRService` sınıfları vardır (dosya 1070 satır, 2026-12-17).
+  ve `PDFOMRService` sınıfları vardır (dosya 1074 satır, 2026-12-30).
 - **Oy skoru (PR #34):** `vote_tab` tür başına `count/sum` sorgusuyla skor hesaplar; tüm oylar
   Python'a çekilmez. Skor semantiği: `rate_score` ağırlıklı ortalama, `vote_count` yalnız beğeni,
   `accuracy_count` yalnız doğruluk oyları.
@@ -41,7 +41,9 @@
   `OMR_MAX_CONCURRENT=2` yuva (5 sn içinde alınamazsa 503), `OMR_TIMEOUT_SECONDS=150` (aşılırsa 504).
   Zaman aşımında thread iptal edilmez; yuva iş bitene kadar dolu kalır. Girdi reddi (`InputRejected`)
   413 döner: görüntü piksel tavanı (`MAX_IMAGE_PIXELS`), zip açılım tavanı (`MAX_ARCHIVE_UNCOMPRESSED_BYTES`
-  ve oran sınırı).
+  ve oran sınırı). Başlığı Pillow'un kendi üst sınırını (2 × `Image.MAX_IMAGE_PIXELS`, ~179 MP) aşan
+  görüntüde `Image.open` içinde fırlayan `DecompressionBombError` da `InputRejected`'a çevrilir
+  (`_check_input_size`; önceden yakalanmayıp 500 dönüyordu).
 - **OMR önbellek anahtarı (PR #31):** `OMR_CACHE_VERSION = 'v2'`; hash `v2:` önekiyle üretilir.
   Eski sürümle üretilmiş kayıtlar yeni anahtarla eşleşmez.
 - **`/edit` (PR #32):** `EditRequest` şema doğrulaması (telleri 1–6, perde 0–24, parmak 0–4,
@@ -141,10 +143,10 @@ yolunu da etkiler. Görüntü yolunun pitch doğruluğu ayrıca ölçülmedi.
 
 ### `PDFOMRService` — pitch bugları burada, değiştirilmesi/kaldırılması değerlendiriliyor
 
-Metodlar (satır numaraları 2026-12-17 itibarıyla): `process_pdf` (810),
-`_group_staff_lines` (868), `_detect_treble_staffs` (893),
-`_detect_notes_in_staff` (982), `_detect_tempo_pdf` (1040),
-`_detect_time_sig_pdf` (1054). `_split_blob` PR #14 ile kaldırıldı. Satır numaraları
+Metodlar (satır numaraları 2026-12-30 itibarıyla): `process_pdf` (814),
+`_group_staff_lines` (872), `_detect_treble_staffs` (897),
+`_detect_notes_in_staff` (986), `_detect_tempo_pdf` (1044),
+`_detect_time_sig_pdf` (1058). `_split_blob` PR #14 ile kaldırıldı. Satır numaraları
 değişebilir; güncel yer için fonksiyon adıyla arayın.
 
 `TREBLE_MAP` sözlüğü (hem modül seviyesinde hem `PDFOMRService` sınıfı
@@ -208,7 +210,7 @@ TREBLE_MAP = {
        return staves
    ```
 
-4. **`_detect_notes_in_staff(gray_raw, staff_ys, spacing)`** — 2026-12-17 itibarıyla satır 982'de
+4. **`_detect_notes_in_staff(gray_raw, staff_ys, spacing)`** — 2026-12-30 itibarıyla satır 986'da
    başlıyor. Başlangıç x'i `_staff_note_start_x(...)` ile hesaplanır (PR #26 ile eski sabit
    %15 kesimi yerine; clef alanı atlanır) — **tablo çıktılarındaki x, bu crop'un LOKAL
    koordinatı; FINAL nota listesindeki cx ise `cx+x_start` ile MUTLAK
